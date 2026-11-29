@@ -1,0 +1,4 @@
+# Generated browser reports and screenshots can include local demo inputs.
+test-results/
+playwright-report/
+qa-output/

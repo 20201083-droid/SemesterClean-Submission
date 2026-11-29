@@ -1,0 +1,21 @@
+import { defineConfig } from "vite";
+export default defineConfig({
+  // Keep build output isolated; retaining hashed old assets avoids Windows
+  // file-handle contention while a local preview is open.
+  build: {
+    outDir: "dist/web",
+    emptyOutDir: false,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          three: [
+            "three",
+            "three/addons/controls/OrbitControls.js",
+            "three/addons/renderers/CSS2DRenderer.js",
+          ],
+          icons: ["lucide"],
+        },
+      },
+    },
+  },
+});
