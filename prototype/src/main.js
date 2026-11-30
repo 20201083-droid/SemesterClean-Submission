@@ -219,7 +219,7 @@ function render() {
   disposeMap();
   const route = location.hash.slice(1) || "home",
     page = route.split("/")[0];
-  app.innerHTML = `<aside class="sidebar"><a class="brand" href="#home"><span class="brand-mark">${icon("layers-2")}</span><span>SemesterClean<small>나의 자료, 하나의 공간</small></span></a><button class="primary add-main" data-action="add">${icon("plus")} 자료 추가</button><div class="nav-label">워크스페이스</div><nav>${navs.map(([id, i, t]) => `<a href="#${id}" class="${page === id ? "active" : ""}">${icon(i)}${t}${id === "library" ? `<small>${state.docs.length}</small>` : id === "map" ? '<small class="new">3D</small>' : ""}</a>`).join("")}</nav><div class="nav-label spaced">자동 분류 <span>${categories.length}</span></div><div class="category-nav">${categories.map((c) => `<button data-category="${c.id}"><b style="background:${c.color}"></b>${c.id}<small>${state.docs.filter((d) => d.cat === c.id).length}</small></button>`).join("")}</div><div class="sidebar-bottom"><div class="local-card">${icon("shield-check")}<div>내 PC 안의 자료 공간<small>샘플 데이터로 체험 중</small></div><span class="dot"></span></div><a href="#settings" class="settings-link">${icon("settings-2")} 설정 <span>v0.1</span></a><div class="profile"><span>SC</span><div>나의 워크스페이스<small>HTML 인터랙티브 시제품</small></div></div></div></aside><div class="workspace"><header class="topbar"><span class="breadcrumb">워크스페이스 <span>/</span> ${esc(page === "detail" ? "문서 상세" : navs.find((n) => n[0] === page)?.[2] || { add: "자료 추가", settings: "설정" }[page] || "대시보드")}</span><div><span class="demo-badge">${icon("flask-conical")} PROTOTYPE</span><span class="local-status"><b></b> 로컬 데모</span></div></header><main id="main">${page === "home" ? home() : page === "add" ? addPage() : page === "library" ? library() : page === "search" ? searchPage() : page === "detail" ? detail(route.split("/")[1]) : page === "folders" ? folders() : page === "map" ? mapPage() : page === "settings" ? settings() : empty("화면을 찾을 수 없습니다", "대시보드로 돌아가세요.", btn("대시보드", "home", "primary"))}</main><footer>SemesterClean <span>자료는 연결하고, 생각은 가볍게.</span><small>모든 분석·검색 결과는 시제품용 예시입니다.</small></footer></div>`;
+  app.innerHTML = `<aside class="sidebar"><a class="brand" href="#home"><span class="brand-mark">${icon("layers-2")}</span><span>SemesterClean<small>나의 자료, 하나의 공간</small></span></a><button class="primary add-main" data-action="add">${icon("plus")} 자료 추가</button><div class="nav-label">워크스페이스</div><nav>${navs.map(([id, i, t]) => `<a href="#${id}" class="${page === id ? "active" : ""}">${icon(i)}${t}${id === "library" ? `<small>${state.docs.length}</small>` : id === "map" ? '<small class="new">3D</small>' : ""}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="local-card">${icon("shield-check")}<div>내 PC 안의 자료 공간<small>샘플 데이터로 체험 중</small></div><span class="dot"></span></div><a href="#settings" class="settings-link">${icon("settings-2")} 설정 <span>v0.1</span></a><div class="profile"><span>SC</span><div>나의 워크스페이스<small>HTML 인터랙티브 시제품</small></div></div></div></aside><div class="workspace"><header class="topbar"><span class="breadcrumb">워크스페이스 <span>/</span> ${esc(page === "detail" ? "문서 상세" : navs.find((n) => n[0] === page)?.[2] || { add: "자료 추가", settings: "설정" }[page] || "대시보드")}</span><div><span class="demo-badge">${icon("flask-conical")} PROTOTYPE</span><span class="local-status"><b></b> 로컬 데모</span></div></header><main id="main">${page === "home" ? home() : page === "add" ? addPage() : page === "library" ? library() : page === "search" ? searchPage() : page === "detail" ? detail(route.split("/")[1]) : page === "folders" ? folders() : page === "map" ? mapPage() : page === "settings" ? settings() : empty("화면을 찾을 수 없습니다", "대시보드로 돌아가세요.", btn("대시보드", "home", "primary"))}</main><footer>SemesterClean <span>자료는 연결하고, 생각은 가볍게.</span><small>모든 분석·검색 결과는 시제품용 예시입니다.</small></footer></div>`;
   createIcons({ icons });
   if (page === "map")
     disposeMap = mountMap(
@@ -236,22 +236,7 @@ function render() {
   );
 }
 function home() {
-  return `${header("흩어진 자료를, 하나의 기억으로.", "저장한 순간부터 다시 찾는 순간까지. 나만의 자료 공간을 만나보세요.", `<span class="today">${icon("calendar-days")} 2026년 11월 29일</span>`)}<section class="hero"><div class="hero-copy"><span class="hero-label">FIND YOUR NEXT THOUGHT</span><h2>어디에 저장했는지 몰라도,<br>무엇이었는지만 기억하세요.</h2><p>문서, 링크, 작은 메모까지. 한 번의 검색으로 다시 연결됩니다.</p>${searchForm(state.drafts.search, true)}<div class="search-suggestions"><span>이렇게 찾아보세요</span><button data-query="작년에 만든 해커톤 최종 발표자료 찾아줘">해커톤 최종 발표자료 ${icon("arrow-up-right")}</button><button data-query="예전에 저장한 데이터베이스 보안 자료">데이터베이스 보안 ${icon("arrow-up-right")}</button></div></div><div class="hero-orbit" aria-hidden="true"><div class="orbit-ring r1"></div><div class="orbit-ring r2"></div><div class="orbit-ring r3"></div><span class="orb-center">${icon("layers-2")}</span><span class="orbit-doc od1">${icon("file-text")} PDF</span><span class="orbit-doc od2">${icon("image")} IMG</span><span class="orbit-doc od3">${icon("link")} LINK</span><i class="spark s1"></i><i class="spark s2"></i></div></section><div class="stats"><div>${icon("files")}<span>저장한 자료<strong>${state.docs.length}<small>개</small></strong></span><em>나의 지식이 쌓이고 있어요</em></div><div>${icon("shapes")}<span>자동 분류<strong>${categories.filter((c) => state.docs.some((d) => d.cat === c.id)).length}<small>개 카테고리</small></strong></span><em>주제별로 자연스럽게</em></div><div>${icon("folder-sync")}<span>연결된 폴더<strong>${state.folders.length}<small>개</small></strong></span><a href="#folders">폴더 관리 ${icon("arrow-up-right")}</a></div></div><section><div class="section-title"><h2>빠르게 자료 남기기</h2><span>정리는 맡기고, 일단 모아보세요.</span></div><div class="quick-actions">${[
-    ["upload", "파일 추가", "드래그하거나 파일 선택", "files"],
-    ["square-pen", "메모 작성", "떠오른 생각을 바로 기록", "note"],
-    ["link", "URL 추가", "발견한 웹페이지 보관", "url"],
-    ["folder-plus", "폴더 연결", "PC 폴더를 자동으로 정리", "folder"],
-  ]
-    .map(([i, t, d, a]) =>
-      btn(
-        `${icon(i)}<span><strong>${t}</strong><small>${d}</small></span>${icon("chevron-right")}`,
-        a,
-        "quick",
-      ),
-    )
-    .join(
-      "",
-    )}</div></section><section><div class="section-title"><h2>최근 저장한 자료 <span class="count">${state.docs.length}</span></h2><a href="#library">전체 보기 ${icon("arrow-right")}</a></div><div class="cards">${[
+  return `${header("흩어진 자료를, 하나의 기억으로.", "저장한 순간부터 다시 찾는 순간까지. 나만의 자료 공간을 만나보세요.", `<span class="today">${icon("calendar-days")} 2026년 11월 29일</span>`)}<section class="hero"><div class="hero-copy"><span class="hero-label">FIND YOUR NEXT THOUGHT</span><h2>어디에 저장했는지 몰라도,<br>무엇이었는지만 기억하세요.</h2><p>문서, 링크, 작은 메모까지. 한 번의 검색으로 다시 연결됩니다.</p>${searchForm(state.drafts.search, true)}<div class="search-suggestions"><span>이렇게 찾아보세요</span><button data-query="작년에 만든 해커톤 최종 발표자료 찾아줘">해커톤 최종 발표자료 ${icon("arrow-up-right")}</button><button data-query="예전에 저장한 데이터베이스 보안 자료">데이터베이스 보안 ${icon("arrow-up-right")}</button></div></div><div class="hero-orbit" aria-hidden="true"><div class="orbit-ring r1"></div><div class="orbit-ring r2"></div><div class="orbit-ring r3"></div><span class="orb-center">${icon("layers-2")}</span><span class="orbit-doc od1">${icon("file-text")} PDF</span><span class="orbit-doc od2">${icon("image")} IMG</span><span class="orbit-doc od3">${icon("link")} LINK</span><i class="spark s1"></i><i class="spark s2"></i></div></section><div class="stats"><div>${icon("files")}<span>저장한 자료<strong>${state.docs.length}<small>개</small></strong></span><em>나의 지식이 쌓이고 있어요</em></div><div>${icon("shapes")}<span>자동 분류<strong>${categories.filter((c) => state.docs.some((d) => d.cat === c.id)).length}<small>개 카테고리</small></strong></span><em>주제별로 자연스럽게</em></div><div>${icon("folder-sync")}<span>연결된 폴더<strong>${state.folders.length}<small>개</small></strong></span><a href="#folders">폴더 관리 ${icon("arrow-up-right")}</a></div></div><section><div class="section-title"><h2>최근 저장한 자료 <span class="count">${state.docs.length}</span></h2><a href="#library">전체 보기 ${icon("arrow-right")}</a></div><div class="cards">${[
     ...state.docs,
   ]
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -304,7 +289,7 @@ function filterDocs(docs) {
 }
 function library() {
   const docs = filterDocs(state.docs);
-  return `${header("자료 보관함", "어떤 형식이든, 어디에 있든. 나의 모든 자료를 한곳에서.", btn(`${icon("plus")} 자료 추가`, "add", "primary"))}${searchForm(state.drafts.search)}${filters()}<div class="section-title"><h2>${state.filters.cat === "전체" ? "모든 자료" : state.filters.cat} <span class="count">${docs.length}</span></h2><span>업로드 사본과 폴더 참조를 함께 표시합니다.</span></div>${docs.length ? `<div class="${state.filters.view === "list" ? "doc-list" : "cards library-grid"}">${docs.map(card).join("")}</div>` : empty("아직 자료가 없어요", "다른 필터를 선택하거나 새로운 자료를 추가하세요.", btn("필터 초기화", "clear-filters", "secondary"))}`;
+  return `${header("자료 보관함", "어떤 형식이든, 어디에 있든. 나의 모든 자료를 한곳에서.")}${filters()}<div class="section-title"><h2>${state.filters.cat === "전체" ? "모든 자료" : state.filters.cat} <span class="count">${docs.length}</span></h2><span>업로드 사본과 폴더 참조를 함께 표시합니다.</span></div>${docs.length ? `<div class="${state.filters.view === "list" ? "doc-list" : "cards library-grid"}">${docs.map(card).join("")}</div>` : empty("아직 자료가 없어요", "다른 필터를 선택하거나 새로운 자료를 추가하세요.", btn("필터 초기화", "clear-filters", "secondary"))}`;
 }
 function searchPage() {
   const q = state.drafts.search;
@@ -477,13 +462,11 @@ app.addEventListener("click", (e) => {
   if (mc) {
     const d = state.docs.find((d) => d.id === mc.dataset.mapDoc);
     selectMap(d);
-    document
-      .querySelector("#map-canvas")
-      .dispatchEvent(
-        new CustomEvent("map-command", {
-          detail: { action: "focus", id: d.id },
-        }),
-      );
+    document.querySelector("#map-canvas").dispatchEvent(
+      new CustomEvent("map-command", {
+        detail: { action: "focus", id: d.id },
+      }),
+    );
     return;
   }
   const cat = e.target.closest("[data-category]");
@@ -534,16 +517,7 @@ function action(a, t) {
     go(a);
     return;
   }
-  if (["files", "note", "url"].includes(a)) {
-    state.addTab = a;
-    save();
-    go("add");
-    return;
-  }
-  if (a === "folder") {
-    go("folders");
-    return;
-  }
+
   if (a === "tab") {
     state.addTab = t.dataset.tab;
     save();
@@ -632,11 +606,9 @@ function action(a, t) {
     toast("메모를 이 브라우저의 데모에 저장했습니다.");
   }
   if (a === "original") {
-    document
-      .querySelector("#original-preview")
-      ?.scrollIntoView({
-        behavior: state.settings.reduced ? "instant" : "smooth",
-      });
+    document.querySelector("#original-preview")?.scrollIntoView({
+      behavior: state.settings.reduced ? "instant" : "smooth",
+    });
     toast("실제 원본 대신 시제품용 샘플 본문을 표시합니다.");
   }
   if (a === "connect")

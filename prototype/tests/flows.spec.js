@@ -1,4 +1,40 @@
 import { test, expect } from "@playwright/test";
+test("중복 UI 제거와 공통 진입점 보존", async ({ page }) => {
+  await page.goto("/#home");
+  await expect(page.locator(".sidebar .category-nav")).toHaveCount(0);
+  await expect(page.locator(".quick-actions")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "빠르게 자료 남기기" }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("textbox", { name: "자료 통합 검색" })
+    .fill("데이터베이스 보안");
+  await page.getByRole("button", { name: "검색 실행" }).click();
+  await expect(page).toHaveURL(/#search$/);
+  await expect(page.locator(".result").first()).toContainText(
+    "데이터베이스 보안",
+  );
+  await page.locator('nav a[href="#library"]').click();
+  await expect(page.locator("main [data-search]")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "자료 추가", exact: true }),
+  ).toHaveCount(1);
+  await page.locator('[data-action="filter-cat"][data-value="학교"]').click();
+  await expect(page.locator(".doc-card")).toHaveCount(4);
+  await page.locator(".add-main").click();
+  await expect(page).toHaveURL(/#add$/);
+  await page.goto("/#settings");
+  await expect(
+    page.locator(
+      '[data-action="connect"], [data-action="disconnect"], .folder-card',
+    ),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "연결 폴더 관리" }).click();
+  await expect(page).toHaveURL(/#folders$/);
+  await expect(
+    page.getByRole("button", { name: "폴더 연결하기", exact: true }),
+  ).toBeVisible();
+});
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
@@ -77,13 +113,11 @@ test("자료 접수 진행·완료·실패·재시도, 파일명만 접수, 메�
   await expect(page.locator(".job").first()).toContainText("완료", {
     timeout: 7000,
   });
-  await page
-    .locator("#file-input")
-    .setInputFiles({
-      name: "테스트 문서.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("THIS_FILE_BODY_MUST_NOT_BE_READ"),
-    });
+  await page.locator("#file-input").setInputFiles({
+    name: "테스트 문서.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("THIS_FILE_BODY_MUST_NOT_BE_READ"),
+  });
   await expect(page.locator(".job").first()).toContainText("완료", {
     timeout: 7000,
   });
@@ -138,6 +172,7 @@ test("필터·정렬·목록·빈 상태·검색 결과 없음", async ({ page }
   await expect(page.locator(".doc-list .doc-card").first()).toContainText(
     "2025 해커톤",
   );
+  await page.locator('nav a[href="#search"]').click();
   await page
     .getByRole("textbox", { name: "자료 통합 검색" })
     .fill("존재하지않는자료XYZ");

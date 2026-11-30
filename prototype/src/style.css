@@ -192,9 +192,6 @@ small {
   padding: 0 12px;
   margin-bottom: 12px;
 }
-.spaced {
-  margin-top: 28px;
-}
 .sidebar nav {
   display: grid;
   gap: 5px;
@@ -223,27 +220,12 @@ small {
   border-radius: 4px;
   padding: 2px 5px;
 }
-.category-nav {
-  display: grid;
-  gap: 4px;
-}
-.category-nav button {
-  justify-content: start;
-  padding: 8px 12px;
-  color: #777e90;
-  font-size: 12px;
-}
-.category-nav b,
 .map-access b {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   margin-right: 6px;
   flex-shrink: 0;
-}
-.category-nav small {
-  margin-left: auto;
-  color: #a2a7b4;
 }
 .sidebar-bottom {
   margin-top: auto;
@@ -670,45 +652,6 @@ main {
   border-radius: 5px;
   margin-left: 4px;
   font-weight: 500;
-}
-.quick-actions {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin-bottom: 30px;
-}
-.quick {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  justify-content: start;
-  text-align: left;
-  padding: 17px 15px;
-  gap: 12px;
-}
-.quick > svg:first-child {
-  color: #9497c7;
-  width: 20px;
-  height: 20px;
-}
-.quick > svg:last-child {
-  margin-left: auto;
-  color: #b5bbca;
-  width: 12px;
-  height: 12px;
-}
-.quick span {
-  display: grid;
-  gap: 7px;
-}
-.quick strong {
-  font-size: 11px;
-  font-weight: 600;
-}
-.quick small {
-  font-size: 9px;
-  color: #a2a7b5;
-  white-space: nowrap;
 }
 .cards {
   display: grid;
@@ -1998,13 +1941,6 @@ dialog p {
   .stats em {
     display: none;
   }
-  .quick {
-    padding: 15px 10px;
-    gap: 8px;
-  }
-  .quick small {
-    font-size: 8px;
-  }
   .hero-orbit {
     right: -50px;
   }
@@ -2046,9 +1982,6 @@ dialog p {
 @media (max-width: 1050px) {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .quick-actions {
-    grid-template-columns: repeat(2, 1fr);
   }
   .hero-copy {
     width: 100%;
@@ -2160,7 +2093,6 @@ dialog p {
     font-size: 11px;
   }
   .nav-label,
-  .category-nav,
   .sidebar-bottom {
     display: none;
   }
@@ -2225,9 +2157,6 @@ dialog p {
   }
   .stats a {
     display: none;
-  }
-  .quick small {
-    font-size: 8px;
   }
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2421,7 +2350,6 @@ dialog p {
 .sidebar > .brand,
 .sidebar > .add-main,
 .sidebar nav,
-.category-nav,
 .sidebar-bottom {
   flex-shrink: 0;
 }
