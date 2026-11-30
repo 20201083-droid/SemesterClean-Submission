@@ -210,7 +210,7 @@ function empty(title, desc, action = "") {
   return `<div class="empty">${icon("search-x")}<h3>${title}</h3><p>${desc}</p>${action}</div>`;
 }
 function card(d) {
-  return `<article class="doc-card"><button class="card-main" data-doc="${d.id}">${fileIcon(d)}<div class="card-title">${esc(d.title)}</div><p>${esc(d.text[0] || "본문 없이 링크와 메타데이터만 저장된 자료입니다.")}</p></button><div class="card-tags">${tags(d)}</div><div class="card-foot">${badge(d)}<span>${d.date.replaceAll("-", ".")} ${d.source === "linked" ? icon("folder") : icon("copy")}</span></div>${d.status !== "완료" ? `<small class="partial">${esc(d.status)}</small>` : ""}</article>`;
+  return `<article class="doc-card"><button class="card-main" data-doc="${d.id}">${fileIcon(d)}<div class="card-title" title="${esc(d.title)}">${esc(d.title)}</div><p>${esc(d.text[0] || "본문 없이 링크와 메타데이터만 저장된 자료입니다.")}</p></button><div class="card-tags">${tags(d)}</div><div class="card-foot">${badge(d)}<span>${d.date.replaceAll("-", ".")} ${d.source === "linked" ? icon("folder") : icon("copy")}</span></div>${d.status !== "완료" ? `<small class="partial">${esc(d.status)}</small>` : ""}</article>`;
 }
 function header(title, sub, actions = "") {
   return `<div class="page-heading"><div><div class="eyebrow">MY PERSONAL WORKSPACE</div><h1>${title}</h1><p>${sub}</p></div><div class="actions">${actions}</div></div>`;
@@ -291,11 +291,33 @@ function library() {
   const docs = filterDocs(state.docs);
   return `${header("자료 보관함", "어떤 형식이든, 어디에 있든. 나의 모든 자료를 한곳에서.")}${filters()}<div class="section-title"><h2>${state.filters.cat === "전체" ? "모든 자료" : state.filters.cat} <span class="count">${docs.length}</span></h2><span>업로드 사본과 폴더 참조를 함께 표시합니다.</span></div>${docs.length ? `<div class="${state.filters.view === "list" ? "doc-list" : "cards library-grid"}">${docs.map(card).join("")}</div>` : empty("아직 자료가 없어요", "다른 필터를 선택하거나 새로운 자료를 추가하세요.", btn("필터 초기화", "clear-filters", "secondary"))}`;
 }
+function highlightSearch(text, query) {
+  const terms = (query.match(/[가-힣A-Za-z0-9]+/g) || []).filter(
+    (t) =>
+      t.length > 1 &&
+      ![
+        "찾아줘",
+        "예전에",
+        "저장한",
+        "관련",
+        "자료",
+        "문서",
+        "만든",
+        "활용한",
+      ].includes(t),
+  );
+  if (!terms.length) return esc(text);
+  const pattern = new RegExp(
+    [...new Set(terms)].sort((a, b) => b.length - a.length).join("|"),
+    "gi",
+  );
+  return esc(text).replace(pattern, (match) => "<mark>" + match + "</mark>");
+}
 function searchPage() {
   const q = state.drafts.search;
   let docs = searchDocs(state.docs, q);
   docs = filterDocs(docs);
-  return `${header("기억나는 만큼, 자연스럽게.", "파일명보다 내용이 먼저 떠오를 때. 저장한 자료에서 단서를 찾아보세요.")} ${searchForm(q, true)}<div class="example-queries">${["작년에 만든 해커톤 최종 발표자료 찾아줘", "예전에 저장한 데이터베이스 보안 자료", "AI를 활용한 창업 아이디어 관련 문서"].map((t) => btn(t, "query", "secondary", `data-query="${t}"`)).join("")}</div><div class="notice">${icon("flask-conical")} 샘플 키워드·주제 규칙 검색입니다. BM25·임베딩 검색이나 생성형 답변을 실행하지 않습니다.</div>${filters()}<div class="section-title"><h2>${q ? `“${esc(q)}” 검색 결과` : "모든 검색 대상"} <span class="count">${docs.length}</span></h2>${btn(`${icon("orbit")} 지도에서 보기`, "search-map", "secondary")}</div>${q.includes("작년") ? '<p class="applied-filter">적용한 조건: 문서 작성 연도 2025년 (데모 기준일 2026년) · 검색어를 수정해 변경할 수 있습니다.</p>' : ""}${docs.length ? `<div class="results">${docs.map((d) => `<article class="result"><div>${fileIcon(d)}</div><div class="result-body"><div class="result-heading"><button data-doc="${d.id}">${esc(d.title)}</button>${badge(d)}<span class="tag">${esc(d.status)}</span></div><p>${esc(d.text[0] || "본문이 확보되지 않았습니다. 제목과 링크 정보만 검색됩니다.")}</p><div class="result-meta">${icon(d.source === "linked" ? "folder" : "copy")}${esc(d.path)}<span>· ${esc(d.locator)}</span></div><div class="card-tags">${tags(d)}</div><div class="result-actions"><button data-original="${d.id}">원문 보기 ${icon("arrow-up-right")}</button><button data-doc="${d.id}">요약 · 관련 자료 ${icon("arrow-right")}</button></div></div></article>`).join("")}</div>` : empty("일치하는 자료를 찾지 못했어요", "다른 단어나 주제로 검색하거나 필터를 초기화해 보세요. 저장되지 않은 내용으로 답변을 만들지 않습니다.", btn("필터 초기화", "clear-filters", "secondary"))}`;
+  return `${header("기억나는 만큼, 자연스럽게.", "파일명보다 내용이 먼저 떠오를 때. 저장한 자료에서 단서를 찾아보세요.")} ${searchForm(q, true)}<div class="example-queries">${["작년에 만든 해커톤 최종 발표자료 찾아줘", "예전에 저장한 데이터베이스 보안 자료", "AI를 활용한 창업 아이디어 관련 문서"].map((t) => btn(t, "query", "secondary", `data-query="${t}"`)).join("")}</div><div class="notice">${icon("flask-conical")} 샘플 키워드·주제 규칙 검색입니다. BM25·임베딩 검색이나 생성형 답변을 실행하지 않습니다.</div>${filters()}<div class="section-title"><h2>${q ? `“${esc(q)}” 검색 결과` : "모든 검색 대상"} <span class="count">${docs.length}</span></h2>${btn(`${icon("orbit")} 지도에서 보기`, "search-map", "secondary")}</div>${q.includes("작년") ? '<p class="applied-filter">적용한 조건: 문서 작성 연도 2025년 (데모 기준일 2026년) · 검색어를 수정해 변경할 수 있습니다.</p>' : ""}${docs.length ? `<div class="results">${docs.map((d) => `<article class="result"><div>${fileIcon(d)}</div><div class="result-body"><div class="result-heading"><button data-doc="${d.id}">${highlightSearch(d.title, q)}</button>${badge(d)}<span class="tag">${esc(d.status)}</span></div><p>${highlightSearch(d.text[0] || "본문이 확보되지 않았습니다. 제목과 링크 정보만 검색됩니다.", q)}</p><div class="result-meta">${icon(d.source === "linked" ? "folder" : "copy")}${esc(d.path)}<span>· ${esc(d.locator)}</span></div><div class="card-tags">${tags(d)}</div><div class="result-actions"><button data-original="${d.id}">원문 보기 ${icon("arrow-up-right")}</button><button data-doc="${d.id}">요약 · 관련 자료 ${icon("arrow-right")}</button></div></div></article>`).join("")}</div>` : empty("일치하는 자료를 찾지 못했어요", "다른 단어나 주제로 검색하거나 필터를 초기화해 보세요. 저장되지 않은 내용으로 답변을 만들지 않습니다.", btn("필터 초기화", "clear-filters", "secondary"))}`;
 }
 function related(d) {
   return state.docs
