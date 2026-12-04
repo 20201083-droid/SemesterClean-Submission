@@ -5,8 +5,8 @@ export function categoryArtifact(collection, index) {
     materials = [],
     geometries = [];
   const chrome = new THREE.MeshPhysicalMaterial({
-    color: collection.color,
-    metalness: 0.78,
+    color: new THREE.Color(collection.color).multiplyScalar(0.6),
+    metalness: 0.9,
     roughness: 0.21,
     clearcoat: 1,
     clearcoatRoughness: 0.15,
@@ -34,6 +34,7 @@ export function categoryArtifact(collection, index) {
     roughness: 0.3,
     transparent: true,
   });
+  glass.userData.baseOpacity = 0.76;
   materials.push(chrome, glass, edge);
   for (let j = 0; j < 3; j++) {
     const geo = new RoundedBoxGeometry(1.32, 3.1 - j * 0.18, 0.24, 4, 0.11);
@@ -41,6 +42,27 @@ export function categoryArtifact(collection, index) {
     const mesh = new THREE.Mesh(geo, j === 1 ? glass : chrome);
     mesh.position.set((j - 1) * 0.62, 0, (j - 1) * 0.31);
     mesh.rotation.set(j * 0.12, (j - 1) * 0.5, (j - 1) * 0.23);
+    if (index === 1) {
+      mesh.rotation.z = (j - 1) * 0.55;
+      mesh.position.y = (j - 1) * 0.35;
+    }
+    if (index === 2) {
+      mesh.scale.set(0.7, 0.8, 0.8);
+      mesh.position.x = (j - 1) * 1.0;
+      mesh.rotation.z = (j - 1) * -0.45;
+    }
+    if (index === 3) {
+      mesh.rotation.z = Math.PI / 2;
+      mesh.position.set(0, (j - 1) * 0.53, (j - 1) * 0.18);
+    }
+    if (index === 4) {
+      mesh.rotation.z = (j - 1) * 0.7;
+    }
+    if (index === 5) {
+      mesh.scale.y = 0.7;
+      mesh.rotation.z = 0.785;
+      mesh.position.y = (j - 1) * 0.3;
+    }
     mesh.castShadow = true;
     group.add(mesh);
     const g = new RoundedBoxGeometry(0.045, 2.4 - j * 0.15, 0.055, 2, 0.02);

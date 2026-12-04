@@ -39,7 +39,7 @@ export function createSpace(host, collections, callbacks, reduced = false) {
   renderer.setPixelRatio(1);
   renderer.setClearColor(0x11121c, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.35;
+  renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.append(renderer.domElement);
   const scene = new THREE.Scene();
@@ -65,8 +65,8 @@ export function createSpace(host, collections, callbacks, reduced = false) {
   css.domElement.style.cssText =
     "position:absolute;inset:0;pointer-events:none;overflow:hidden;";
   host.append(css.domElement);
-  scene.add(new THREE.HemisphereLight(0xd7ceff, 0x171222, 1.8));
-  const key = new THREE.DirectionalLight(0xf4e9ff, 3.6);
+  scene.add(new THREE.HemisphereLight(0xd7ceff, 0x171222, 0.9));
+  const key = new THREE.DirectionalLight(0xf4e9ff, 2.3);
   key.position.set(-4, 9, 8);
   scene.add(key);
   const rim = new THREE.PointLight(0xb8a0ff, 110, 45);
@@ -81,7 +81,7 @@ export function createSpace(host, collections, callbacks, reduced = false) {
       roughness: 0.42,
       metalness: 0.35,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.1,
     });
   const floor = new THREE.Mesh(floorG, floorM);
   floor.rotation.x = -Math.PI / 2;
@@ -155,7 +155,7 @@ export function createSpace(host, collections, callbacks, reduced = false) {
           Math.sin(a) * 0.75,
         ),
         quaternion: quat([0.18 + i * 0.13, a + 0.4, 0.32]),
-        scale: V(0.95, 0.95, 0.95),
+        scale: V(1.35, 1.35, 1.35),
         opacity: 1,
       };
     if (p === "overview")
@@ -253,7 +253,7 @@ export function createSpace(host, collections, callbacks, reduced = false) {
         grid = V(
           ((d.index % 3) - 1) * 2.9,
           1.7 - Math.floor(d.index / 3) * 3.5,
-          Math.sin(d.index * 1.5) * 0.3,
+          -(((d.index % 3) - 1) ** 2) * 1.0,
         ),
         n = selected ? 1.12 : p === "focus" ? 0.63 : 0.82;
       const pos = selected
@@ -334,7 +334,7 @@ export function createSpace(host, collections, callbacks, reduced = false) {
       );
       i.object.scale.lerpVectors(i.from.scale, i.to.scale, k);
       i.materials.forEach((m, j) => {
-        const base = j === 1 ? 0.76 : 1;
+        const base = m.userData.baseOpacity ?? 1;
         m.opacity =
           THREE.MathUtils.lerp(i.fromOpacity, i.to.opacity ?? 1, k) * base;
       });

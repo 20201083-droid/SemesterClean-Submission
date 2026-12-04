@@ -6,6 +6,7 @@ import {
   relatedDocuments,
 } from "./data.js";
 import { createSpace } from "./space.js";
+import { createDocument } from "./documents.js";
 const $ = (s) => document.querySelector(s);
 const esc = (v) =>
   String(v ?? "").replace(
@@ -307,6 +308,7 @@ engine = createSpace(
   },
   state.reduced,
 );
+engine.setDocumentBuilder?.(createDocument);
 render();
 await engine.navigate({
   ...state,
