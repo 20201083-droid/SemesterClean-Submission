@@ -36,7 +36,7 @@ export function createSpace(host, collections, callbacks, reduced = false) {
       dispose() {},
     };
   }
-  renderer.setPixelRatio(1);
+  renderer.setPixelRatio(0.8);
   renderer.setClearColor(0x11121c, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -171,7 +171,7 @@ export function createSpace(host, collections, callbacks, reduced = false) {
       position: centers[i].clone().add(V(0, 0, selected ? -6 : 0)),
       quaternion: quat([0.25, (i - 2) * 0.2, -0.2]),
       scale: V(n, n, n),
-      opacity: selected ? 0.22 : 0.08,
+      opacity: selected ? 0.055 : 0,
     };
   }
   function move(object, to, items, materials = []) {
@@ -229,6 +229,7 @@ export function createSpace(host, collections, callbacks, reduced = false) {
         "aria-label",
         `${collections[i].name} 공간으로 이동`,
       );
+      a.group.visible = true;
       move(a.group, artifactPose(i, p, cat), items, a.materials);
       a.label.visible = false;
     });
@@ -281,6 +282,7 @@ export function createSpace(host, collections, callbacks, reduced = false) {
         items,
         d.materials,
       );
+      items.at(-1).delay = p === "gallery" ? d.index * 0.065 : 0;
       d.label.visible = false;
     });
     const startCamera = camera.position.clone(),
@@ -325,22 +327,28 @@ export function createSpace(host, collections, callbacks, reduced = false) {
     controls.target.lerpVectors(a.startLook, a.lookEnd, k);
     camera.lookAt(controls.target);
     for (const i of a.items) {
-      i.object.position.lerpVectors(i.from.position, i.to.position, k);
-      i.object.position.y += arch * 0.4;
+      const local = ease(
+        Math.max(0, Math.min(1, (t - (i.delay || 0)) / (1 - (i.delay || 0)))),
+      );
+      i.object.position.lerpVectors(i.from.position, i.to.position, local);
+      i.object.position.y += Math.sin(local * Math.PI) * 0.4;
       i.object.quaternion.slerpQuaternions(
         i.from.quaternion,
         i.to.quaternion,
         k,
       );
-      i.object.scale.lerpVectors(i.from.scale, i.to.scale, k);
+      i.object.scale.lerpVectors(i.from.scale, i.to.scale, local);
       i.materials.forEach((m, j) => {
         const base = m.userData.baseOpacity ?? 1;
         m.opacity =
-          THREE.MathUtils.lerp(i.fromOpacity, i.to.opacity ?? 1, k) * base;
+          THREE.MathUtils.lerp(i.fromOpacity, i.to.opacity ?? 1, local) * base;
       });
     }
     if (t >= 1) {
       animation = null;
+      a.items.forEach((i) => {
+        i.object.visible = (i.to.opacity ?? 1) > 0;
+      });
       controls.enabled = true;
       controls.update();
       a.resolve(true);
@@ -523,7 +531,7 @@ export function createSpace(host, collections, callbacks, reduced = false) {
     setQuality(value) {
       quality = value;
       renderer.setPixelRatio(
-        value === "high" ? Math.min(devicePixelRatio, 1.5) : 1,
+        value === "high" ? Math.min(devicePixelRatio, 1.5) : 0.8,
       );
       renderer.shadowMap.enabled = value === "high";
       artifacts.forEach((a) => a.setQuality(value === "high"));
@@ -544,7 +552,8 @@ export function createSpace(host, collections, callbacks, reduced = false) {
         camera: camera.position.toArray(),
         target: controls.target.toArray(),
         renderedDocuments: documentObjects.length,
-        renderedCategories: 6,
+        residentCategories: 6,
+        renderedCategories: artifacts.filter((a) => a.group.visible).length,
         drawCalls: renderer.info.render.calls,
         geometries: renderer.info.memory.geometries,
         textures: renderer.info.memory.textures,

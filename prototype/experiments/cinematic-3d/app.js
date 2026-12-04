@@ -61,12 +61,12 @@ function render() {
         : c?.subtitle || "";
   $("#intro-action").hidden = state.phase !== "intro";
   $("#orbit-caption").hidden = state.phase !== "intro";
-  $("#scene-index").textContent = {
-    intro: "01",
-    overview: "02",
-    gallery: "04",
-    focus: "05",
-  }[state.phase];
+  $("#scene-index").textContent =
+    state.busy && state.phase === "gallery"
+      ? "03"
+      : { intro: "01", overview: "02", gallery: "04", focus: "05" }[
+          state.phase
+        ];
   $("#scene-hint").textContent =
     state.phase === "intro"
       ? "마우스를 움직여 다른 빛을 발견하세요."
@@ -136,6 +136,7 @@ function render() {
 async function navigate(patch) {
   if (state.busy) return false;
   Object.assign(state, patch, { busy: true });
+  window.scrollTo({ top: 0, behavior: state.reduced ? "instant" : "smooth" });
   render();
   const config = {
     ...state,
@@ -173,7 +174,6 @@ function enterCategory(id) {
 function selectDoc(id) {
   const d = docs.find((d) => d.id === id);
   if (!d) return;
-  const same = d.collection === state.collection;
   const all = docs.filter((x) => x.collection === d.collection);
   const page = Math.floor(all.findIndex((x) => x.id === id) / PAGE_SIZE);
   return navigate({
@@ -181,7 +181,7 @@ function selectDoc(id) {
     collection: d.collection,
     doc: id,
     topic: "전체",
-    page: same && state.topic === "전체" ? page : page,
+    page,
   });
 }
 function back() {
