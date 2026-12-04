@@ -6,6 +6,10 @@ export default defineConfig({
     outDir: "dist/web",
     emptyOutDir: false,
     rollupOptions: {
+      input: {
+        main: "index.html",
+        cinematic: "experiments/cinematic-3d/index.html",
+      },
       output: {
         manualChunks: {
           three: [
