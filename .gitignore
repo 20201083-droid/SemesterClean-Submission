@@ -157,3 +157,6 @@ exports/
 # Internal PRD authoring and rendering intermediates
 /.prd-work/
 /.prd-v11-work/
+
+# Automatically generated prototype QA screenshots
+/prototype/qa/screenshots/
