@@ -144,6 +144,24 @@ test.describe("Cinematic independent 3D exploration", () => {
       "href",
       "/#detail/db",
     );
+    await page.locator("#back").click();
+    await ready(page);
+    await page.locator("#topics [data-topic]").nth(2).click();
+    await ready(page);
+    const origin = await page.evaluate(() => ({
+      topic: window.cinematicDemo.snapshot().topic,
+      page: window.cinematicDemo.snapshot().page,
+    }));
+    await page.locator("#document-list .document-button").first().click();
+    await ready(page);
+    await page.locator("#back").click();
+    await ready(page);
+    expect(
+      await page.evaluate(() => ({
+        topic: window.cinematicDemo.snapshot().topic,
+        page: window.cinematicDemo.snapshot().page,
+      })),
+    ).toEqual(origin);
     await page
       .getByRole("textbox", { name: "카테고리 또는 문서 검색" })
       .fill("일치하지않는자료XYZ");

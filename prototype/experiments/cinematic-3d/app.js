@@ -28,6 +28,7 @@ const state = {
   quality: "low",
   webgl: true,
 };
+let focusOrigin = null;
 let docs = buildDataset(state.size),
   engine;
 const members = () =>
@@ -69,7 +70,7 @@ function render() {
         ];
   $("#scene-hint").textContent =
     state.phase === "intro"
-      ? "마우스를 움직여 다른 빛을 발견하세요."
+      ? "겹쳐진 조각에 비친 빛을 따라, 기록을 펼쳐보세요."
       : state.phase === "overview"
         ? "조각을 클릭해 진입 · 드래그로 회전 · Esc로 상위 공간"
         : "표지를 클릭해 선택 · 아래 목록으로 키보드 탐색 · Esc로 돌아가기";
@@ -163,6 +164,8 @@ async function navigate(patch) {
   return true;
 }
 function enterCategory(id) {
+  if (state.busy) return;
+  focusOrigin = null;
   return navigate({
     phase: "gallery",
     collection: id,
@@ -172,6 +175,11 @@ function enterCategory(id) {
   });
 }
 function selectDoc(id) {
+  if (state.busy) return;
+  if (state.phase !== "focus")
+    focusOrigin = state.collection
+      ? { collection: state.collection, page: state.page, topic: state.topic }
+      : null;
   const d = docs.find((d) => d.id === id);
   if (!d) return;
   const all = docs.filter((x) => x.collection === d.collection);
@@ -186,7 +194,8 @@ function selectDoc(id) {
 }
 function back() {
   if (state.busy) return;
-  if (state.phase === "focus") navigate({ phase: "gallery", doc: null });
+  if (state.phase === "focus")
+    navigate({ phase: "gallery", ...(focusOrigin || {}), doc: null });
   else if (state.phase === "gallery")
     navigate({
       phase: "overview",
