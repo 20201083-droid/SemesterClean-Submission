@@ -1,3 +1,5 @@
+> 현재 기본 주소는 실제 파일 서비스입니다. 이 문서는 이전 HTML 시제품 설명이며, 보존 주소는 `/demo.html`입니다. 실제 서비스 설치·실행·검증은 프로젝트 루트 README.md를 확인하세요.
+
 # SemesterClean HTML 인터랙티브 시제품
 
 PRD·SRS v1.1의 사용자 흐름과 화면 요구사항을 검토하기 위한 시제품입니다. 실제 문서 검색엔진 구현과 분리되어 있습니다. HTML, CSS, JavaScript, Vite, Three.js, Lucide를 사용합니다. 외부 폰트나 CDN 없이 npm 의존성을 로컬에서 제공합니다.
