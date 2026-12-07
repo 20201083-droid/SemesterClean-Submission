@@ -131,7 +131,7 @@ def listing(request: Request, q: str = Query("", max_length=300), kind: str = ""
     snippet = "substr(d.content,max(1,instr(lower(d.content),lower(?))-70),250)"
     with connect(request.app) as db:
         total = db.execute("SELECT count(*) FROM " + source + where, args).fetchone()[0]
-        rows = db.execute("SELECT d.id,d.filename,d.type,d.created,d.status,d.error,d.sha256,d.stored_name,d.source,d.source_path,d.category,d.tags,d.ai_status," + snippet + " AS excerpt FROM " + source + where + order + " LIMIT ? OFFSET ?", [terms[0] if terms else "", *args, limit, offset]).fetchall()
+        rows = db.execute("SELECT d.id,d.filename,d.type,d.created,d.status,d.error,d.sha256,d.stored_name,d.source,d.source_path,d.source_url,d.category,d.tags,d.ai_status," + snippet + " AS excerpt FROM " + source + where + order + " LIMIT ? OFFSET ?", [terms[0] if terms else "", *args, limit, offset]).fetchall()
     return {"items": [public(r) for r in rows], "total": total, "limit": limit, "offset": offset, "search_mode": "본문 키워드 검색"}
 
 

@@ -1,4 +1,4 @@
-"""Local document service. No external AI, telemetry or filesystem execution."""
+"""Local document service with explicit, consent-gated external analysis."""
 import os
 import sqlite3
 import threading
