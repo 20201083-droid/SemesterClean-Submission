@@ -160,3 +160,6 @@ exports/
 
 # Automatically generated prototype QA screenshots
 /prototype/qa/screenshots/
+
+# Real service runtime originals and SQLite data
+/local-data/

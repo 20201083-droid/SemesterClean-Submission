@@ -1,0 +1,55 @@
+"""Local document service. No external AI, telemetry or filesystem execution."""
+import os
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+
+DEFAULT_DATA = Path(__file__).resolve().parents[1] / "local-data"
+
+
+def create_app(data_dir=None):
+    app = FastAPI(title="SemesterClean Local Service")
+    app.state.root = Path(data_dir or os.environ.get("SEMESTERCLEAN_DATA_DIR", DEFAULT_DATA)).resolve()
+    app.state.root.mkdir(parents=True, exist_ok=True)
+    (app.state.root / "originals").mkdir(exist_ok=True)
+    with connect(app) as db:
+        db.executescript("""
+        CREATE TABLE IF NOT EXISTS documents (
+          id TEXT PRIMARY KEY, filename TEXT NOT NULL, type TEXT NOT NULL,
+          created TEXT NOT NULL, stored_name TEXT NOT NULL UNIQUE,
+          content TEXT NOT NULL, status TEXT NOT NULL, error TEXT NOT NULL,
+          sha256 TEXT NOT NULL UNIQUE, note TEXT NOT NULL DEFAULT '');
+        CREATE VIRTUAL TABLE IF NOT EXISTS documents_fts USING fts5(
+          filename, content, note, content='documents', content_rowid='rowid', tokenize='trigram');
+        CREATE TRIGGER IF NOT EXISTS docs_insert AFTER INSERT ON documents BEGIN
+          INSERT INTO documents_fts(rowid,filename,content,note) VALUES(new.rowid,new.filename,new.content,new.note);
+        END;
+        CREATE TRIGGER IF NOT EXISTS docs_update AFTER UPDATE ON documents BEGIN
+          INSERT INTO documents_fts(documents_fts,rowid,filename,content,note) VALUES('delete',old.rowid,old.filename,old.content,old.note);
+          INSERT INTO documents_fts(rowid,filename,content,note) VALUES(new.rowid,new.filename,new.content,new.note);
+        END;
+        """)
+
+    @app.get("/api/health")
+    def health():
+        with connect(app) as db:
+            count = db.execute("SELECT count(*) FROM documents").fetchone()[0]
+        return {"status": "ok", "documents": count, "search": "SQLite FTS5 body keyword"}
+
+    from .documents import router
+    app.include_router(router)
+    return app
+
+
+@contextmanager
+def connect(app):
+    db = sqlite3.connect(app.state.root / "semesterclean.sqlite3", timeout=30)
+    db.row_factory = sqlite3.Row
+    try:
+        db.execute("PRAGMA journal_mode=WAL")
+        with db:
+            yield db
+    finally:
+        db.close()
