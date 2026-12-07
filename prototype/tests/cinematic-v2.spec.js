@@ -171,6 +171,74 @@ test.describe("Reference-led archive v2", () => {
       (await page.evaluate(() => window.archiveV2.snapshot().metrics)).quality,
     ).toBe("high");
   });
+  test("표지에 문서 제목·본문·출처를 표시하고 미확보 자료를 구분", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.coverPaintedText = [];
+      const original = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (value, ...args) {
+        if (this.canvas.width === 640 && this.canvas.height === 800)
+          window.coverPaintedText.push(String(value));
+        return original.call(this, value, ...args);
+      };
+    });
+    await page.goto(URL);
+    await ready(page);
+    await page.locator("#settings-toggle").click();
+    await page.locator("#reduced").check();
+    await page.locator("#dataset").selectOption("10");
+    await ready(page);
+    await page.locator("#enter").click();
+    await ready(page);
+    const painted = await page.evaluate(() =>
+      window.coverPaintedText.join("\n"),
+    );
+    for (const content of [
+      "데이터베이스 보안",
+      "최소 권한",
+      "150,000원",
+      "대여 신청",
+      "새벽의 바람",
+      "업로드 보관",
+      "연결 폴더",
+      "대표 이미지 미확보",
+      "원본 이미지 없음",
+      "샘플 재현",
+    ])
+      expect(painted).toContain(content);
+    expect(painted).not.toContain("WAYS OF SEEING");
+    const genericSheet = await page.evaluate(async () => {
+      const { drawPreview } =
+        await import("/experiments/cinematic-3d-v2/preview.js");
+      window.coverPaintedText = [];
+      drawPreview({
+        id: "generic-sheet",
+        title: "리서치 목록.xlsx",
+        type: "XLSX",
+        cat: "학교",
+        collection: "school",
+        text: ["리서치 참고 목록입니다."],
+        tags: ["리서치"],
+        date: "2026-12-07",
+        source: "copy",
+      });
+      return window.coverPaintedText.join("\n");
+    });
+    expect(genericSheet).toContain("기록 목록");
+    expect(genericSheet).not.toContain("예산 집행");
+    await expect(page.locator("#count-label")).toContainText(
+      "10개 자료 중 10개 표시",
+    );
+    await page.locator("#list-toggle").click();
+    await page.locator("#search-input").fill("데이터베이스");
+    await page.locator('#finder-list [data-doc="db"]').click();
+    await ready(page);
+    await expect(page.locator("#document-panel")).toContainText("연결 폴더");
+    await expect(page.locator("#document-panel")).toContainText(
+      "실제 파일 변환 결과가 아닙니다",
+    );
+  });
   test("WebGL 비지원 대체 탐색, 사용자 저장소 비침범", async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem("semesterclean.prototype.v1", "untouched-sentinel");

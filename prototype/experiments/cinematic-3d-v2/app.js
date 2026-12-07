@@ -5,6 +5,7 @@ import {
   relatedDocuments,
 } from "../cinematic-3d/data.js";
 import { createWorld } from "./world.js";
+import { previewModel } from "./preview.js";
 const $ = (s) => document.querySelector(s),
   escape = (v) =>
     String(v ?? "").replace(
@@ -96,7 +97,9 @@ function render() {
   }
   $("#view-name").textContent = "EXPERIMENT 02 / MEMORY AS MATTER";
   $("#count-label").textContent =
-    `${state.size.toLocaleString()}개의 샘플 기록`;
+    state.phase === "gallery"
+      ? `${selected().length}개 자료 중 ${visible().length}개 표시 · 샘플`
+      : `${state.size.toLocaleString()}개의 샘플 기록`;
   $("#collections").innerHTML =
     `<button class="${!state.collection && state.phase !== "intro" ? "selected" : ""}" data-collection="all" ${state.busy ? "disabled" : ""}>전체</button>` +
     collections
@@ -127,7 +130,7 @@ function render() {
   if (doc) {
     const related = relatedDocuments(doc, data).slice(0, 2);
     $("#document-panel").innerHTML =
-      `<button class="close-panel" data-back aria-label="문서 닫기">×</button><span class="type">${escape(doc.type)} / ${escape(collections.find((c) => c.id === doc.collection)?.name)}</span><h2>${escape(doc.title)}</h2><h3>기록의 핵심 · 샘플 발췌</h3><p>${escape(doc.text[0] || "링크 정보만 저장된 자료입니다. 본문은 확보하지 못했습니다.")}</p><div class="tags">${doc.tags.map((t) => `<span class="tag">${escape(t)}</span>`).join("")}</div><div class="panel-divider"></div><h3>이어지는 기록</h3>${related.map((d) => `<button class="related" data-doc="${d.id}" ${state.busy ? "disabled" : ""}>${escape(d.title)}<small>${d.collection === doc.collection ? "같은 카테고리" : "공통 태그"} ↗</small></button>`).join("") || "<p>연관 자료가 없습니다.</p>"}${!doc.synthetic ? `<a class="original" href="/#detail/${encodeURIComponent(doc.id)}">기존 문서 상세에서 읽기 ↗</a>` : ""}<p class="meta">${doc.synthetic ? "대량 탐색용 모의 문서" : "기존 시제품과 같은 샘플 ID"} · ${doc.date}<br>표지는 실제 파일 미리보기가 아닌 디자인 샘플입니다.</p>`;
+      `<button class="close-panel" data-back aria-label="문서 닫기">×</button><span class="type">${escape(doc.type)} / ${escape(collections.find((c) => c.id === doc.collection)?.name)}</span><h2>${escape(doc.title)}</h2><h3>기록의 핵심 · 샘플 발췌</h3><p>${escape(doc.text[0] || "링크 정보만 저장된 자료입니다. 본문은 확보하지 못했습니다.")}</p><div class="tags">${doc.tags.map((t) => `<span class="tag">${escape(t)}</span>`).join("")}</div><div class="panel-divider"></div><h3>이어지는 기록</h3>${related.map((d) => `<button class="related" data-doc="${d.id}" ${state.busy ? "disabled" : ""}>${escape(d.title)}<small>${d.collection === doc.collection ? "같은 카테고리" : "공통 태그"} ↗</small></button>`).join("") || "<p>연관 자료가 없습니다.</p>"}${!doc.synthetic ? `<a class="original" href="/#detail/${encodeURIComponent(doc.id)}">기존 문서 상세에서 읽기 ↗</a>` : ""}<p class="meta">${doc.synthetic ? "대량 탐색용 모의 문서" : "기존 시제품과 같은 샘플 ID"} · ${doc.date}<br>${escape(previewModel(doc).notice)} · 실제 파일 변환 결과가 아닙니다.<br>${escape(previewModel(doc).source)} · ${escape(doc.path)}</p>`;
   }
   if (!$("#finder").hidden) finder();
 }
