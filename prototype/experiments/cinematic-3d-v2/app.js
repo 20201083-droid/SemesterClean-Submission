@@ -67,7 +67,10 @@ function render() {
     $("#hero-caption").hidden =
     $("#entrance").hidden =
       state.phase !== "intro";
-  $("#gallery-heading").classList.toggle("sr-only", state.phase === "gallery");
+  $("#gallery-heading").classList.toggle(
+    "sr-only",
+    state.phase === "gallery" && visible().length > 0,
+  );
   document.querySelector(".masthead-center").textContent =
     state.phase === "intro"
       ? "A SPACE FOR EVERY THOUGHT."
@@ -86,6 +89,11 @@ function render() {
     state.phase === "overview"
       ? "하나의 조각을 선택해 그 안의 기록으로 들어가세요."
       : `${c ? c.subtitle : "기록 사이를 유영하며 다음 생각을 발견하세요."} · ${selected().length}개 자료`;
+  if (state.phase === "gallery" && visible().length === 0) {
+    $("#gallery-title").textContent = "아직 기록이 없는 공간입니다.";
+    $("#gallery-description").textContent =
+      "다른 카테고리를 선택하거나 자료 찾기에서 탐색해 보세요.";
+  }
   $("#view-name").textContent = "EXPERIMENT 02 / MEMORY AS MATTER";
   $("#count-label").textContent =
     `${state.size.toLocaleString()}개의 샘플 기록`;

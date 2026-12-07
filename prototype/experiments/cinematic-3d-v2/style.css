@@ -100,6 +100,11 @@ p {
   padding: 26px 38px;
   z-index: 5;
   background: linear-gradient(#191a1dec, transparent);
+  pointer-events: none;
+}
+.masthead a,
+.masthead button {
+  pointer-events: auto;
 }
 .brand {
   display: flex;
@@ -289,7 +294,7 @@ p {
 }
 .crumbs {
   position: fixed;
-  top: 112px;
+  top: 78px;
   left: 40px;
   display: flex;
   gap: 10px;
@@ -1023,5 +1028,17 @@ body[data-phase="focus"] .document-panel .original {
 @media (max-width: 760px) {
   body[data-phase="focus"] .document-panel {
     bottom: 149px;
+  }
+  .intro-copy {
+    top: 143px;
+    bottom: auto;
+  }
+  .intro-copy h1 {
+    font-size: 24px;
+    margin-top: 0;
+  }
+  .intro-copy p,
+  .intro-copy .eyebrow {
+    display: none;
   }
 }

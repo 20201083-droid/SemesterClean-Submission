@@ -191,12 +191,16 @@ export function createWorld(host, collections, callbacks, reduced = false) {
   function navigate(next) {
     if (animation) return Promise.resolve(false);
     const prior = phase,
-      scopeChanged = next.collection?.id !== scope;
+      scopeChanged = (next.collection?.id || null) !== scope;
     phase = next.phase;
     scope = next.collection?.id || null;
     focus = next.focus?.id || null;
     config = next;
-    if (scopeChanged) {
+    if (
+      scopeChanged ||
+      !["gallery", "focus"].includes(prior) ||
+      !["gallery", "focus"].includes(phase)
+    ) {
       pan = panTarget = 0;
       vertical = verticalTarget = 0;
     }
@@ -236,7 +240,8 @@ export function createWorld(host, collections, callbacks, reduced = false) {
           pose = {
             position: anchor.clone().add(v(-1.4, 0.1, -8.0)),
             quaternion: q(0.015, 0.06, -0.025),
-            scale: v(0.98, 0.98, 0.98),
+            scale:
+              host.clientWidth < 650 ? v(0.6, 0.6, 0.6) : v(0.98, 0.98, 0.98),
             opacity: 1,
           };
         else {
@@ -388,6 +393,16 @@ export function createWorld(host, collections, callbacks, reduced = false) {
       if (!outside && !collide) boxes.push(r);
     }
   }
+  function panLimit() {
+    const columns = covers.length <= 12 ? Math.min(covers.length, 5) : 8;
+    const halfFov = Math.atan(
+      Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect,
+    );
+    return Math.max(
+      0,
+      ((columns - 1) * 0.185) / 2 + Math.atan(1.176 / 18.5) - halfFov,
+    );
+  }
   function pick(e) {
     const r = host.getBoundingClientRect();
     pointer.set(
@@ -423,7 +438,11 @@ export function createWorld(host, collections, callbacks, reduced = false) {
       const dx = e.clientX - down.x,
         dy = e.clientY - down.y;
       moved ||= Math.hypot(dx, dy) > 5;
-      panTarget = THREE.MathUtils.clamp(down.pan - dx * 0.0017, -0.65, 0.65);
+      panTarget = THREE.MathUtils.clamp(
+        down.pan - dx * 0.0017,
+        -panLimit(),
+        panLimit(),
+      );
       verticalTarget = THREE.MathUtils.clamp(
         down.vertical + dy * 0.008,
         -2.4,
@@ -466,8 +485,8 @@ export function createWorld(host, collections, callbacks, reduced = false) {
     e.preventDefault();
     panTarget = THREE.MathUtils.clamp(
       panTarget - e.deltaX * 0.0007,
-      -0.65,
-      0.65,
+      -panLimit(),
+      panLimit(),
     );
     verticalTarget = THREE.MathUtils.clamp(
       verticalTarget + e.deltaY * 0.002,
@@ -497,6 +516,15 @@ export function createWorld(host, collections, callbacks, reduced = false) {
     camera.aspect = w / h;
     camera.fov = w < 650 ? 58 : 44;
     camera.updateProjectionMatrix();
+    if (phase === "focus" && !animation) {
+      const cover = covers.find((c) => c.doc.id === focus);
+      if (cover) {
+        cover.group.position
+          .copy(anchor)
+          .add(w < 650 ? v(0, 1.6, -8.5) : v(-1.4, 0.1, -8));
+        cover.group.scale.setScalar(w < 650 ? 0.6 : 0.98);
+      }
+    }
   }
   const observer = new ResizeObserver(resize);
   observer.observe(host);
