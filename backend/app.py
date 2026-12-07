@@ -77,6 +77,8 @@ def create_app(data_dir=None):
     from .relations import router as relations_router
     app.include_router(analysis_router)
     app.include_router(relations_router)
+    from .web_capture import router as web_router
+    app.include_router(web_router)
     @app.get('/api/overview')
     def overview():
         with connect(app) as db:

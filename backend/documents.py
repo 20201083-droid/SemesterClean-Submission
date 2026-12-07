@@ -14,6 +14,7 @@ from .extraction import extract
 
 router = APIRouter(prefix="/api")
 TYPES = {".pdf": "application/pdf", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".txt": "text/plain", ".md": "text/plain"}
+TYPES.update({'.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg'})
 MAX_BYTES = 50 * 1024 * 1024
 
 
@@ -42,7 +43,7 @@ def upload(request: Request, file: UploadFile = File(...)):
         raise HTTPException(400, "파일명이 올바르지 않습니다.")
     ext = Path(filename).suffix.lower()
     if ext not in TYPES:
-        raise HTTPException(415, "PDF, DOCX, TXT, MD만 지원합니다.")
+        raise HTTPException(415, "PDF, DOCX, TXT, MD, PPTX, XLSX, PNG, JPG만 지원합니다.")
     ident = str(uuid.uuid4())
     folder = request.app.state.root / "originals"
     temp = folder / (ident + ".part")
@@ -89,7 +90,7 @@ def upload(request: Request, file: UploadFile = File(...)):
 
 
 @router.get("/documents")
-def listing(request: Request, q: str = Query("", max_length=300), kind: str = "", limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
+def listing(request: Request, q: str = Query("", max_length=300), kind: str = "", category: str = "", sort: str = 'relevance', limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
     terms = q.split()[:20]
     long = [t for t in terms if len(t) >= 3]
     short = [t for t in terms if len(t) < 3]
@@ -105,17 +106,25 @@ def listing(request: Request, q: str = Query("", max_length=300), kind: str = ""
     if kind:
         clauses.append("d.type=?")
         args.append(kind.upper())
+    if category:
+        clauses.append("COALESCE(NULLIF(d.category,''),'미분류')=?")
+        args.append(category)
     where = " WHERE " + " AND ".join(clauses) if clauses else ""
     order = " ORDER BY bm25(documents_fts), d.created DESC" if long else " ORDER BY d.created DESC"
+    if sort=='name':order=' ORDER BY d.filename COLLATE NOCASE'
+    if sort=='old':order=' ORDER BY d.created ASC'
+    if sort=='new':order=' ORDER BY d.created DESC'
     snippet = "substr(d.content,max(1,instr(lower(d.content),lower(?))-70),250)"
     with connect(request.app) as db:
         total = db.execute("SELECT count(*) FROM " + source + where, args).fetchone()[0]
-        rows = db.execute("SELECT d.id,d.filename,d.type,d.created,d.status,d.error,d.sha256,d.stored_name," + snippet + " AS excerpt FROM " + source + where + order + " LIMIT ? OFFSET ?", [terms[0] if terms else "", *args, limit, offset]).fetchall()
+        rows = db.execute("SELECT d.id,d.filename,d.type,d.created,d.status,d.error,d.sha256,d.stored_name,d.source,d.source_path,d.category,d.tags,d.ai_status," + snippet + " AS excerpt FROM " + source + where + order + " LIMIT ? OFFSET ?", [terms[0] if terms else "", *args, limit, offset]).fetchall()
     return {"items": [public(r) for r in rows], "total": total, "limit": limit, "offset": offset, "search_mode": "본문 키워드 검색"}
 
 
 @router.get("/documents/{doc_id}")
 def detail(request: Request, doc_id: str):
+    with connect(request.app) as db:
+        db.execute('UPDATE documents SET viewed_at=? WHERE id=?',(datetime.now(timezone.utc).isoformat(),doc_id))
     return public(find(request.app, doc_id))
 
 
@@ -162,6 +171,7 @@ def remove_document(app, doc_id, exclude=True):
         if exclude:
             for row in db.execute('SELECT folder_id,path FROM folder_files WHERE doc_id=?', (doc_id,)):
                 db.execute('INSERT OR IGNORE INTO exclusions VALUES(?,?)', (row['folder_id'], row['path']))
+                db.execute('INSERT OR IGNORE INTO excluded_hashes VALUES(?,?)',(row['folder_id'],doc['sha256']))
         db.execute('DELETE FROM documents WHERE id=?', (doc_id,))
     # Never unlink linked originals. Only server-generated storage names are eligible.
     if doc['source'] != 'linked' and target.is_file():
