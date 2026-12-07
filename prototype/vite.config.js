@@ -9,6 +9,7 @@ export default defineConfig({
       input: {
         main: "index.html",
         cinematic: "experiments/cinematic-3d/index.html",
+        cinematicV2: "experiments/cinematic-3d-v2/index.html",
       },
       output: {
         manualChunks: {
