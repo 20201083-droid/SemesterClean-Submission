@@ -17,3 +17,23 @@ def test_capture_storage_and_private_redirect(tmp_path,monkeypatch):
         assert doc['source']=='url' and doc['type']=='URL'
         assert c.get('/api/documents',params={'q':'테스트웹페이지'}).json()['total']==1
         assert c.get(doc['original_url']).content.decode()=='테스트웹페이지실제본문'
+
+
+def test_public_redirect_revalidates_private_destination(monkeypatch):
+    opened=[]
+    monkeypatch.setattr(web_capture.socket,'getaddrinfo',lambda host,port,**kw:[(2,1,6,'',('127.0.0.1' if host=='127.0.0.1' else '93.184.216.34',port))])
+    class Connection:
+        def __init__(self,host,*args,**kwargs):opened.append(host)
+        def request(self,*args,**kwargs):pass
+        def getresponse(self):return self
+        status=302
+        def getheader(self,key):return 'http://127.0.0.1/admin'
+        def close(self):pass
+    monkeypatch.setattr(web_capture.http.client,'HTTPSConnection',Connection)
+    with pytest.raises(ValueError,match='네트워크'):web_capture.capture('https://safe.example/')
+    assert opened==['safe.example']
+
+
+def test_mixed_public_private_dns_is_blocked(monkeypatch):
+    monkeypatch.setattr(web_capture.socket,'getaddrinfo',lambda *a,**k:[(2,1,6,'',('93.184.216.34',443)),(2,1,6,'',('10.0.0.1',443))])
+    with pytest.raises(ValueError):web_capture.destination('https://safe.example/')

@@ -85,7 +85,8 @@ def create_app(data_dir=None):
             states={r['status']:r['n'] for r in db.execute('SELECT status,count(*) AS n FROM documents GROUP BY status')}
             recent=[dict(r) for r in db.execute("SELECT id,filename,viewed_at FROM documents WHERE viewed_at!='' ORDER BY viewed_at DESC LIMIT 6")]
             folder_states=[dict(r) for r in db.execute('SELECT id,path,status,error FROM folders WHERE enabled=1')]
-        return {'states':states,'recent':recent,'folders':folder_states}
+            ai_states={r['ai_status']:r['n'] for r in db.execute('SELECT ai_status,count(*) AS n FROM documents GROUP BY ai_status')}
+        return {'states':states,'recent':recent,'folders':folder_states,'ai_states':ai_states}
     return app
 
 

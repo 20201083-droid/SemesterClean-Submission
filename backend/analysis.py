@@ -75,6 +75,7 @@ def analyze(request:Request,ident:str,body:Consent):
         try:
             result=Result.model_validate_json(request_completion(cfg['provider'],cfg['model'],key,doc['filename'],doc['content'][:12000]))
             tags=list(dict.fromkeys(unicodedata.normalize('NFC',t).strip().lstrip('#').lower()[:64] for t in result.tags if t.strip()))
+            tags=[tag for tag in tags if tag]
         except Exception:
             with connect(request.app) as db:db.execute("UPDATE documents SET ai_status='failed',ai_error='API 또는 결과 형식 오류입니다. 키·모델·한도를 확인한 뒤 재시도하세요.' WHERE id=?",(ident,))
             raise HTTPException(502,'AI 분석 실패: 키·모델 지원·한도·네트워크를 확인하세요. 로컬 검색은 계속 사용할 수 있습니다.')

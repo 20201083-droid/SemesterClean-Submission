@@ -23,10 +23,10 @@ def features(text):
 def related(request:Request,ident:str):
     doc=find(request.app,ident)
     with connect(request.app) as db:
-        rows=[dict(r) for r in db.execute("SELECT * FROM documents WHERE status='ready' ORDER BY created DESC LIMIT 2000")]
+        rows=[dict(r) for r in db.execute("SELECT id,filename,type,created,stored_name,source,source_path,category,tags,status,error,sha256,substr(content,1,4000) AS content,substr(note,1,1000) AS note FROM documents WHERE status='ready' ORDER BY created DESC LIMIT 1000")]
     # Explicitly bounded; caller is told the scope instead of pretending all were ranked.
     if not any(d['id']==ident for d in rows):rows.append(doc)
-    vectors=[features(d['content'][:12000]+' '+d['note'][:2000]) for d in rows]
+    vectors=[features(d['content'][:4000]+' '+d['note'][:1000]) for d in rows]
     counts=Counter(k for vector in vectors for k in vector)
     weighted=[{k:v*(math.log((len(rows)+1)/(counts[k]+1))+1) for k,v in vec.items()} for vec in vectors]
     norms=[math.sqrt(sum(v*v for v in vec.values())) or 1 for vec in weighted]
@@ -52,4 +52,4 @@ def related(request:Request,ident:str):
             output.append({**public(candidate),'excerpt':candidate['content'][:250],'reasons':reasons,'score':round(score,3)})
     output.sort(key=lambda d:d['score'],reverse=True)
     for d in output:d.pop('content',None)
-    return {'items':output[:10],'evaluated':len(rows)-1,'limit':2000,'method':'로컬 TF-IDF 문자열·메타데이터 근거 / 의미 임베딩 아님'}
+    return {'items':output[:10],'evaluated':len(rows)-1,'limit':1000,'method':'본문 앞 4,000자·메모 앞 1,000자의 로컬 TF-IDF 문자열·메타데이터 근거 / 의미 임베딩 아님'}
