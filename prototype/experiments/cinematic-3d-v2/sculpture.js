@@ -74,6 +74,7 @@ export function buildSculpture() {
       bumpScale: 0.04,
       side: THREE.DoubleSide,
       transparent: true,
+      forceSinglePass: true,
     });
     mat.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(

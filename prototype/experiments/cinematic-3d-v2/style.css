@@ -1008,3 +1008,20 @@ body[data-busy="true"] .collection-nav {
     scroll-behavior: auto !important;
   }
 }
+
+.archive-info small {
+  display: block;
+}
+body[data-phase="focus"] .document-panel {
+  bottom: 145px;
+}
+body[data-phase="focus"] .document-panel .original {
+  position: sticky;
+  bottom: 0;
+  box-shadow: 0 4px 18px #252720;
+}
+@media (max-width: 760px) {
+  body[data-phase="focus"] .document-panel {
+    bottom: 149px;
+  }
+}
