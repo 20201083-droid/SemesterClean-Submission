@@ -136,9 +136,43 @@ def original(request: Request, doc_id: str):
     doc = find(request.app, doc_id)
     root = (request.app.state.root / "originals").resolve()
     target = (root / doc["stored_name"]).resolve()
-    if target.parent != root or target.suffix.lower() not in TYPES:
+    if doc['source']=='linked':
+        with connect(request.app) as db:
+            locations=db.execute('SELECT f.path,r.path AS root FROM folder_files f JOIN folders r ON r.id=f.folder_id WHERE f.doc_id=? AND r.enabled=1',(doc_id,)).fetchall()
+        target=next((Path(r['path']).resolve() for r in locations if Path(r['path']).is_file() and Path(r['path']).resolve().is_relative_to(Path(r['root']).resolve())),None)
+        if target is None:
+            raise HTTPException(404,'연결 원본이 이동·삭제되었거나 폴더가 오프라인입니다.')
+    elif target.parent != root:
         raise HTTPException(403, "허용되지 않은 파일 경로입니다.")
+    if target.suffix.lower() not in TYPES:
+        raise HTTPException(403,'허용되지 않은 파일 형식입니다.')
     if not target.is_file():
         raise HTTPException(404, "보관된 원본을 찾을 수 없습니다.")
     ext = target.suffix.lower()
     return FileResponse(target, media_type=TYPES[ext], filename=doc["filename"], content_disposition_type="inline" if ext == ".pdf" else "attachment", headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox"})
+
+
+def remove_document(app, doc_id, exclude=True):
+    doc = find(app, doc_id)
+    root = (app.state.root / 'originals').resolve()
+    target = (root / doc['stored_name']).resolve()
+    if doc['source'] != 'linked' and target.parent != root:
+        raise HTTPException(403, '보관소 밖의 파일은 정리할 수 없습니다.')
+    with connect(app) as db:
+        if exclude:
+            for row in db.execute('SELECT folder_id,path FROM folder_files WHERE doc_id=?', (doc_id,)):
+                db.execute('INSERT OR IGNORE INTO exclusions VALUES(?,?)', (row['folder_id'], row['path']))
+        db.execute('DELETE FROM documents WHERE id=?', (doc_id,))
+    # Never unlink linked originals. Only server-generated storage names are eligible.
+    if doc['source'] != 'linked' and target.is_file():
+        target.unlink()
+
+
+@router.delete('/documents/{doc_id}')
+def remove(request: Request, doc_id: str, confirm: bool = False):
+    if not confirm:
+        raise HTTPException(400, '제거 확인이 필요합니다.')
+    from .folders import lock
+    with lock:
+        remove_document(request.app, doc_id)
+    return {'removed': True}

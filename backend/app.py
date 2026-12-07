@@ -1,6 +1,8 @@
 """Local document service. No external AI, telemetry or filesystem execution."""
 import os
 import sqlite3
+import threading
+from contextlib import asynccontextmanager
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -13,7 +15,17 @@ DEFAULT_DATA = Path(__file__).resolve().parents[1] / "local-data"
 
 
 def create_app(data_dir=None):
-    app = FastAPI(title="SemesterClean Local Service")
+    @asynccontextmanager
+    async def lifespan(app):
+        from .folders import monitor
+        stop = threading.Event()
+        worker = threading.Thread(target=monitor, args=(app, stop), daemon=True)
+        worker.start()
+        yield
+        stop.set()
+        worker.join(timeout=10)
+
+    app = FastAPI(title="SemesterClean Local Service", lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 
     @app.middleware("http")
@@ -56,7 +68,11 @@ def create_app(data_dir=None):
         return {"status": "ok", "documents": count, "search": "SQLite FTS5 body keyword"}
 
     from .documents import router
+    from .schema import migrate
+    migrate(app)
     app.include_router(router)
+    from .folders import router as folders_router
+    app.include_router(folders_router)
     return app
 
 
