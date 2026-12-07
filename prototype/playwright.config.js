@@ -25,6 +25,7 @@ export default defineConfig({
       env: {
         SEMESTERCLEAN_DATA_DIR:
           root + "/prototype/qa-output/real-service-test-data",
+        SEMESTERCLEAN_SCAN_INTERVAL: "0.2",
       },
       url: "http://127.0.0.1:8001/api/health",
       reuseExistingServer: false,

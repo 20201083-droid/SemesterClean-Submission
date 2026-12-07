@@ -11,6 +11,77 @@
   overflow: auto;
   color: #262d41;
 }
+.doc-card {
+  position: relative;
+  overflow: visible;
+}
+.doc-menu {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 3;
+}
+.doc-menu summary {
+  cursor: pointer;
+  padding: 4px 12px;
+  font-size: 22px;
+  list-style: none;
+}
+.doc-menu div {
+  position: absolute;
+  right: 0;
+  min-width: 170px;
+  padding: 10px;
+  box-shadow: 0 4px 20px #24264426;
+  background: white;
+  border: 1px solid #e6e9f1;
+  border-radius: 12px;
+}
+.doc-menu a,
+.doc-menu button {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  text-align: left;
+}
+.card-title {
+  margin-right: 28px;
+}
+.selected-files {
+  padding: 16px;
+}
+.selected-files p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.filter-bar {
+  flex-wrap: wrap;
+  gap: 14px;
+}
+#ai-config,
+#folder-connect {
+  display: grid;
+  gap: 14px;
+}
+#ai-config label,
+#folder-connect label {
+  display: grid;
+  gap: 8px;
+}
+.panel button,
+.panel a.primary {
+  margin-top: 10px;
+}
+.panel label:has(#ai-consent) {
+  display: block;
+  margin: 14px 0;
+  line-height: 1.6;
+}
+.queue .job {
+  flex-wrap: wrap;
+}
 .panel {
   margin-block: 18px;
 }

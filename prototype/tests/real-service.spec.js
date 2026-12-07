@@ -17,6 +17,7 @@ test("실제 TXT 등록·본문 검색·원본 바이트·메모·새로고침",
   try {
     await page.goto("/#add");
     await page.locator("#real-files").setInputFiles(file);
+    await page.locator("[data-upload-start]").click();
     const link = page
       .locator(".job")
       .filter({ hasText: "browser-document.txt" })
@@ -64,7 +65,7 @@ test("실제 TXT 등록·본문 검색·원본 바이트·메모·새로고침",
       page.getByRole("textbox", { name: "본문 키워드 검색" }),
     ).toHaveValue(marker);
     await page.goto("/#relations");
-    await expect(page.locator("main")).toContainText("다음 단계");
+    await expect(page.locator("main")).toContainText("기준 문서를 선택하세요");
     for (const viewport of [
       { width: 1440, height: 900 },
       { width: 1280, height: 720 },
