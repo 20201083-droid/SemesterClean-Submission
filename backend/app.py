@@ -73,6 +73,17 @@ def create_app(data_dir=None):
     app.include_router(router)
     from .folders import router as folders_router
     app.include_router(folders_router)
+    from .analysis import router as analysis_router
+    from .relations import router as relations_router
+    app.include_router(analysis_router)
+    app.include_router(relations_router)
+    @app.get('/api/overview')
+    def overview():
+        with connect(app) as db:
+            states={r['status']:r['n'] for r in db.execute('SELECT status,count(*) AS n FROM documents GROUP BY status')}
+            recent=[dict(r) for r in db.execute("SELECT id,filename,viewed_at FROM documents WHERE viewed_at!='' ORDER BY viewed_at DESC LIMIT 6")]
+            folder_states=[dict(r) for r in db.execute('SELECT id,path,status,error FROM folders WHERE enabled=1')]
+        return {'states':states,'recent':recent,'folders':folder_states}
     return app
 
 

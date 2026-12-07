@@ -54,14 +54,24 @@ def scan(app):
                             if app.state.observed.get(key) != signature:
                                 app.state.observed[key] = signature
                                 continue
+                            with connect(app) as db:
+                                current=db.execute('SELECT d.status FROM documents d JOIN folder_files f ON f.doc_id=d.id WHERE f.folder_id=? AND f.path=?',(folder['id'],path)).fetchone()
+                            if app.state.indexed.get(key)==signature and current and current['status']!='missing':
+                                continue
                             sha = hashlib.sha256(file.read_bytes()).hexdigest()
                             with connect(app) as db:
+                                if db.execute('SELECT 1 FROM excluded_hashes WHERE folder_id=? AND sha256=?',(folder['id'],sha)).fetchone():continue
                                 row = db.execute('SELECT d.* FROM documents d JOIN folder_files f ON f.doc_id=d.id WHERE f.folder_id=? AND f.path=?', (folder['id'],path)).fetchone()
                                 if row and row['sha256'] == sha:
-                                    continue
+                                    if row['status']!='missing':
+                                        app.state.indexed[key]=signature
+                                        continue
                                 existing = db.execute('SELECT * FROM documents WHERE sha256=?', (sha,)).fetchone()
                             if existing:
                                 ident = existing['id']
+                                if existing['status']=='missing':
+                                    content,status,error=extract(file,file.suffix[1:].upper())
+                                    with connect(app) as db:db.execute('UPDATE documents SET status=?,error=?,filename=?,source_path=? WHERE id=?',(status,error,file.name,path,ident))
                                 if existing['source']=='linked' and not Path(existing['source_path']).is_file():
                                     with connect(app) as db:
                                         db.execute('UPDATE documents SET filename=?,source_path=?,status=? WHERE id=?', (file.name,path,'ready' if existing['content'] else 'no_text',ident))
@@ -87,6 +97,7 @@ def scan(app):
                                 db.execute('INSERT OR REPLACE INTO folder_files VALUES(?,?,?)',(folder['id'],path,ident))
                                 if row and row['id']!=ident and row['source']=='linked' and not db.execute('SELECT 1 FROM folder_files WHERE doc_id=?',(row['id'],)).fetchone():
                                     db.execute("UPDATE documents SET status='missing',error='원본 내용이 변경되어 다른 문서로 연결되었습니다.' WHERE id=?",(row['id'],))
+                            app.state.indexed[key]=signature
                         except (OSError, ValueError) as exc:
                             errors.append(str(exc))
                 with connect(app) as db:
@@ -105,6 +116,7 @@ def scan(app):
 
 def monitor(app, stop):
     app.state.observed = {}
+    app.state.indexed = {}
     while not stop.is_set():
         scan(app)
         stop.wait(max(.1,float(os.environ.get('SEMESTERCLEAN_SCAN_INTERVAL','2'))))
@@ -150,3 +162,11 @@ def disconnect(request: Request, ident: str):
             if row and row['source']=='linked' and not other:
                 remove_document(request.app,doc['doc_id'],exclude=False)
     return {'disconnected':True,'originals_untouched':True}
+
+
+@router.post('/{ident}/reset-exclusions')
+def reset_exclusions(request:Request,ident:str):
+    with lock,connect(request.app) as db:
+        db.execute('DELETE FROM exclusions WHERE folder_id=?',(ident,))
+        db.execute('DELETE FROM excluded_hashes WHERE folder_id=?',(ident,))
+    return {'reset':True}
