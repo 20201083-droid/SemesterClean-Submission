@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./prototype-fixture.js";
 test("중복 UI 제거와 공통 진입점 보존", async ({ page }) => {
   await page.goto("/#home");
   await expect(page.locator(".sidebar .category-nav")).toHaveCount(0);

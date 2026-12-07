@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./prototype-fixture.js";
 test("긴 파일명·요약, 검색 강조와 역할별 글자 크기", async ({ page }) => {
   await page.goto("/#library");
   const title =

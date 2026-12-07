@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./prototype-fixture.js";
 const URL = "/experiments/cinematic-3d/";
 test.describe("Cinematic independent 3D exploration", () => {
   test.setTimeout(120000);

@@ -21,7 +21,11 @@ def create_app(data_dir=None):
         origin = request.headers.get("origin")
         if origin and urlparse(origin).hostname not in {"127.0.0.1", "localhost"}:
             return JSONResponse({"detail": "로컬 화면의 요청만 허용합니다."}, status_code=403)
-        if int(request.headers.get("content-length", "0")) > 51 * 1024 * 1024:
+        try:
+            content_length = int(request.headers.get("content-length", "0"))
+        except ValueError:
+            return JSONResponse({"detail": "잘못된 요청 크기입니다."}, status_code=400)
+        if content_length > 51 * 1024 * 1024:
             return JSONResponse({"detail": "요청 크기 제한을 초과했습니다."}, status_code=413)
         return await call_next(request)
     app.state.root = Path(data_dir or os.environ.get("SEMESTERCLEAN_DATA_DIR", DEFAULT_DATA)).resolve()

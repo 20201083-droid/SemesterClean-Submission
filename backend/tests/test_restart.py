@@ -1,0 +1,58 @@
+import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import httpx
+
+from backend.tests.test_documents import fixtures
+
+
+def test_process_restart_preserves_all_real_formats(tmp_path):
+    fixtures(tmp_path)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    env = {**os.environ, "SEMESTERCLEAN_DATA_DIR": str(tmp_path / "persist")}
+
+    def start():
+        process = subprocess.Popen([sys.executable, "-m", "uvicorn", "backend.app:create_app", "--factory", "--host", "127.0.0.1", "--port", str(port)], cwd=Path(__file__).resolve().parents[2], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(100):
+            try:
+                if httpx.get(url + "/api/health", timeout=1).status_code == 200:
+                    return process
+            except httpx.HTTPError:
+                pass
+            if process.poll() is not None:
+                raise AssertionError("검증 서버가 기동하지 못했습니다.")
+            time.sleep(.1)
+        process.terminate()
+        process.wait(timeout=10)
+        raise AssertionError("검증 서버 시작 시간 초과")
+
+    process = start()
+    ids = []
+    try:
+        for ext in ("txt", "md", "docx", "pdf"):
+            file = tmp_path / ("source." + ext)
+            with file.open("rb") as stream:
+                response = httpx.post(url + "/api/documents", files={"file": (file.name, stream)}, timeout=20)
+            doc = response.json()["document"]
+            assert doc["status"] == "ready"
+            ids.append((doc["id"], file.read_bytes()))
+            assert httpx.patch(url + f"/api/documents/{doc['id']}/note", json={"note": "프로세스재시작검증"}).status_code == 200
+    finally:
+        process.terminate()
+        process.wait(timeout=10)
+    process = start()
+    try:
+        assert httpx.get(url + "/api/documents", params={"q": "기밀성"}).json()["total"] == 4
+        for ident, original in ids:
+            assert httpx.get(url + f"/api/documents/{ident}").json()["note"] == "프로세스재시작검증"
+            assert httpx.get(url + f"/api/documents/{ident}/original").content == original
+    finally:
+        process.terminate()
+        process.wait(timeout=10)

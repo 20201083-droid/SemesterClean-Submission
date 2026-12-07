@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./prototype-fixture.js";
 const URL = "/experiments/cinematic-3d-v2/";
 const ready = async (page) => {
   await page.waitForFunction(

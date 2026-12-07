@@ -1,7 +1,15 @@
 import { defineConfig } from "vite";
 export default defineConfig({
-  server: { proxy: { "/api": process.env.SEMESTERCLEAN_API_TARGET || "http://127.0.0.1:8000" } },
-  preview: { proxy: { "/api": process.env.SEMESTERCLEAN_API_TARGET || "http://127.0.0.1:8000" } },
+  server: {
+    proxy: {
+      "/api": process.env.SEMESTERCLEAN_API_TARGET || "http://127.0.0.1:8000",
+    },
+  },
+  preview: {
+    proxy: {
+      "/api": process.env.SEMESTERCLEAN_API_TARGET || "http://127.0.0.1:8000",
+    },
+  },
   // Keep build output isolated; retaining hashed old assets avoids Windows
   // file-handle contention while a local preview is open.
   build: {
