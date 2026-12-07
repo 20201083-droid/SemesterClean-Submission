@@ -31,7 +31,7 @@ def scan(app):
                 seen = set()
                 errors = []
                 for base, dirs, files in os.walk(root, followlinks=False, onerror=lambda e: errors.append(str(e))):
-                    dirs[:] = [d for d in dirs if d not in {'.git','.venv','node_modules'} and not Path(base,d).is_symlink()]
+                    dirs[:] = [d for d in dirs if d not in {'.git','.venv','node_modules'} and not Path(base,d).is_symlink() and Path(base,d).resolve().is_relative_to(root)]
                     for name in files:
                         file = Path(base, name)
                         if file.is_symlink() or file.suffix.lower() not in TYPES:
@@ -97,6 +97,9 @@ def scan(app):
                                 db.execute('INSERT OR REPLACE INTO folder_files VALUES(?,?,?)',(folder['id'],path,ident))
                                 if row and row['id']!=ident and row['source']=='linked' and not db.execute('SELECT 1 FROM folder_files WHERE doc_id=?',(row['id'],)).fetchone():
                                     db.execute("UPDATE documents SET status='missing',error='원본 내용이 변경되어 다른 문서로 연결되었습니다.' WHERE id=?",(row['id'],))
+                                elif row and row['id']!=ident and row['source']=='linked':
+                                    alias=db.execute('SELECT path FROM folder_files WHERE doc_id=? LIMIT 1',(row['id'],)).fetchone()
+                                    db.execute('UPDATE documents SET source_path=?,filename=?,type=? WHERE id=?',(alias['path'],Path(alias['path']).name,Path(alias['path']).suffix[1:].upper(),row['id']))
                             app.state.indexed[key]=signature
                         except (OSError, ValueError) as exc:
                             errors.append(str(exc))
@@ -161,6 +164,10 @@ def disconnect(request: Request, ident: str):
                 other=db.execute('SELECT 1 FROM folder_files WHERE doc_id=?',(doc['doc_id'],)).fetchone()
             if row and row['source']=='linked' and not other:
                 remove_document(request.app,doc['doc_id'],exclude=False)
+            elif row and row['source']=='linked' and other:
+                with connect(request.app) as db:
+                    alias=db.execute('SELECT path FROM folder_files WHERE doc_id=? LIMIT 1',(doc['doc_id'],)).fetchone()
+                    db.execute('UPDATE documents SET source_path=?,filename=?,type=? WHERE id=?',(alias['path'],Path(alias['path']).name,Path(alias['path']).suffix[1:].upper(),doc['doc_id']))
     return {'disconnected':True,'originals_untouched':True}
 
 

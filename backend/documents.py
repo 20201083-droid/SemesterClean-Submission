@@ -38,6 +38,12 @@ def public(row):
 
 @router.post("/documents")
 def upload(request: Request, file: UploadFile = File(...)):
+    from .folders import lock
+    with lock:
+        return register_upload(request,file)
+
+
+def register_upload(request: Request, file: UploadFile):
     filename = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1]
     if not filename or len(filename) > 240 or re.search(r'[\x00-\x1f<>:"|?*]', filename):
         raise HTTPException(400, "파일명이 올바르지 않습니다.")
@@ -62,6 +68,14 @@ def upload(request: Request, file: UploadFile = File(...)):
         with connect(request.app) as db:
             duplicate = db.execute("SELECT * FROM documents WHERE sha256=?", (sha,)).fetchone()
         if duplicate:
+            if duplicate['source']=='linked':
+                promoted=(folder/duplicate['stored_name']).resolve()
+                if promoted.parent!=folder.resolve():
+                    raise HTTPException(403,'허용되지 않은 보관 경로입니다.')
+                temp.replace(promoted)
+                with connect(request.app) as db:
+                    db.execute("UPDATE documents SET source='upload',source_path='' WHERE id=?",(duplicate['id'],))
+                return {'document':public(find(request.app,duplicate['id'])),'duplicate':True}
             return {"document": public(duplicate), "duplicate": True}
         temp.replace(target)
         try:
