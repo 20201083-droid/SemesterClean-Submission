@@ -5,12 +5,25 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from urllib.parse import urlparse
 
 DEFAULT_DATA = Path(__file__).resolve().parents[1] / "local-data"
 
 
 def create_app(data_dir=None):
     app = FastAPI(title="SemesterClean Local Service")
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+
+    @app.middleware("http")
+    async def local_only(request, call_next):
+        origin = request.headers.get("origin")
+        if origin and urlparse(origin).hostname not in {"127.0.0.1", "localhost"}:
+            return JSONResponse({"detail": "로컬 화면의 요청만 허용합니다."}, status_code=403)
+        if int(request.headers.get("content-length", "0")) > 51 * 1024 * 1024:
+            return JSONResponse({"detail": "요청 크기 제한을 초과했습니다."}, status_code=413)
+        return await call_next(request)
     app.state.root = Path(data_dir or os.environ.get("SEMESTERCLEAN_DATA_DIR", DEFAULT_DATA)).resolve()
     app.state.root.mkdir(parents=True, exist_ok=True)
     (app.state.root / "originals").mkdir(exist_ok=True)
