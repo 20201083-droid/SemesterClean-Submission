@@ -1,3 +1,4 @@
+import { screen as searchScreen, installSearch } from "./search-rag.js";
 import {
   controls,
   menu,
@@ -109,12 +110,12 @@ function toast(message) {
   );
 }
 function searchForm() {
-  return `<form class="search-form large" id="real-search"><input name="q" aria-label="본문 키워드 검색" maxlength="300" placeholder="파일명 또는 본문에 있는 단어를 입력하세요" value="${esc(query)}"><button class="primary" type="submit">검색</button></form>`;
+  return `<form class="search-form large" id="real-search"><input name="q" aria-label="자료 찾기" maxlength="300" placeholder="파일명이나 기억나는 내용을 자연스럽게 입력하세요" value="${esc(query)}"><button class="primary" type="submit">검색</button></form>`;
 }
 const fileCard = (d) =>
   `<article class="doc-card">${menu(d)}<a class="card-main" href="#detail/${d.id}"><span class="file-icon">${icon("file-text")}<small>${esc(d.type)}</small></span><div class="card-title" title="${esc(d.filename)}">${esc(d.filename)}</div><p>${esc(d.excerpt || d.error || "본문이 없습니다.")}</p></a><p class="source-info">${esc(d.source === "linked" ? "연결 폴더 · " + d.source_path : d.source === "url" ? "URL · " + (d.source_url || "본문 스냅샷") : "업로드 사본 · 앱 보관소 / originals / " + d.stored_name)}</p><div class="card-foot"><span>${esc(status[d.status])}</span><span>${esc(d.created.slice(0, 10))}</span></div></article>`;
 function shell(page, body) {
-  app.innerHTML = `<aside class="sidebar"><a class="brand" href="#home"><span class="brand-mark">${icon("layers-2")}</span><span>SemesterClean<small>나의 자료, 하나의 공간</small></span></a><a class="primary add-main" href="#add">${icon("plus")} 자료 추가</a><div class="nav-label">워크스페이스</div><nav>${menus.map(([id, i, t]) => `<a href="#${id}" class="${id === page ? "active" : ""}">${icon(i)}${t}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="local-card">로컬 실제 파일 서비스</div><a class="settings-link" href="#settings">${icon("settings-2")} 설정 · 실행 안내</a></div></aside><div class="workspace"><header class="topbar"><span>워크스페이스 / ${esc(menus.find((m) => m[0] === page)?.[2] || { detail: "문서 상세", add: "자료 추가", settings: "설정" }[page] || "홈")}</span><span class="tag">LOCAL MVP · 실제 저장</span></header><main id="main">${body}</main><footer>SemesterClean · AI는 문서별 동의 후에만 전송 · 의미 임베딩 검색 미구현</footer></div>`;
+  app.innerHTML = `<aside class="sidebar"><a class="brand" href="#home"><span class="brand-mark">${icon("layers-2")}</span><span>SemesterClean<small>나의 자료, 하나의 공간</small></span></a><a class="primary add-main" href="#add">${icon("plus")} 자료 추가</a><div class="nav-label">워크스페이스</div><nav>${menus.map(([id, i, t]) => `<a href="#${id}" class="${id === page ? "active" : ""}">${icon(i)}${t}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="local-card">로컬 실제 파일 서비스</div><a class="settings-link" href="#settings">${icon("settings-2")} 설정 · 실행 안내</a></div></aside><div class="workspace"><header class="topbar"><span>워크스페이스 / ${esc(menus.find((m) => m[0] === page)?.[2] || { detail: "문서 상세", add: "자료 추가", settings: "설정" }[page] || "홈")}</span><span class="tag">LOCAL MVP · 실제 저장</span></header><main id="main">${body}</main><footer>SemesterClean · AI는 문서별 동의 후에만 전송 · 로컬 의미 검색 · RAG는 별도 전송 동의 필요</footer></div>`;
   createIcons({ icons });
 }
 async function render() {
@@ -126,7 +127,21 @@ async function render() {
     if (page === "detail") {
       const d = await api("/documents/" + encodeURIComponent(id));
       body = `<a class="back-button" href="#${saved.returnRoute || saved.returnPage || "library"}">← 목록으로 돌아가기</a><div class="detail-heading"><h1>${esc(d.filename)}</h1><a class="primary" href="${d.original_url}" target="_blank" rel="noopener">원본 열기 / 다운로드</a></div><div class="notice">${esc(status[d.status])}${d.error ? " · " + esc(d.error) : ""}</div><div class="detail-grid"><div><section class="panel"><h2>실제 추출 본문</h2><p class="muted">생성형 AI 요약이 아닙니다.</p><pre class="real-paper">${esc(d.content || "확보된 본문이 없습니다.")}</pre></section></div><aside><section class="panel meta"><h2>자료 정보</h2><label>형식</label><p>${esc(d.type)}</p><label>출처</label><p>${d.source === "linked" ? "연결 폴더 · 원본 위치 참조" : d.source === "url" ? "URL · 수집 시점 본문 스냅샷" : "직접 업로드 · 원본 사본 보관"}</p><label>로컬 저장 위치</label><p class="path">${esc(d.source === "linked" ? d.source_path : "local-data / originals / " + d.stored_name)}</p>${d.source_url ? `<label>원래 웹페이지</label><a href="${esc(d.source_url)}" target="_blank" rel="noopener noreferrer">웹 원문 열기 ↗</a>` : ""}<label>업로드 시각</label><p>${esc(d.created)}</p><label>SHA-256</label><p class="path">${esc(d.sha256)}</p></section><section class="panel notes"><h2>내 메모</h2><textarea id="real-note" rows="6" aria-label="문서 메모">${esc(drafts.get(id) ?? d.note)}</textarea><button class="primary" data-save-note="${id}">메모 저장</button><p class="muted">저장 버튼을 누르면 SQLite에 보관됩니다.</p></section>${await extras(d, { api, esc })}</aside></div>`;
-    } else if (["home", "library", "search"].includes(page)) {
+    } else if (page === "search") {
+      body = await searchScreen({
+        api,
+        esc,
+        query,
+        kind,
+        category,
+        sort,
+        view,
+        offset,
+        searchForm,
+        controls,
+        fileCard,
+      });
+    } else if (["home", "library"].includes(page)) {
       const params = new URLSearchParams({
         q: page === "home" ? "" : query,
         kind,
@@ -136,7 +151,7 @@ async function render() {
         limit: page === "home" ? "8" : "24",
       });
       const result = await api("/documents?" + params);
-      body = `<div class="page-heading"><div><h1>${page === "home" ? "나의 자료, 한곳에서." : page === "search" ? "본문 키워드 검색" : "자료 보관함"}</h1><p>실제 등록한 파일만 표시합니다.</p></div></div>${searchForm()}<div class="notice">PDF · DOCX · TXT · MD · PPTX · XLSX · 이미지 지원. 본문 키워드 검색입니다. AI는 설정과 문서별 전송 동의가 필요합니다. 의미 임베딩 검색과 OCR은 미구현입니다.</div><div class="filter-bar"><label>파일 형식 <select id="real-kind"><option value="">전체</option>${["PDF", "DOCX", "TXT", "MD", "PPTX", "XLSX", "PNG", "JPG", "URL"].map((k) => `<option ${kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></label>${controls({ category, sort, view, esc })}</div><div class="section-title"><h2>${page === "home" ? "최근 자료" : "검색 대상"} ${result.total}개</h2><span>업로드 사본과 연결 원본을 함께 표시합니다.</span></div>${result.items.length ? `<div class="${view === "list" ? "doc-list" : "cards"}">${result.items.map(fileCard).join("")}</div>` : '<div class="empty"><h2>표시할 자료가 없습니다.</h2><p>파일을 등록하거나 검색어와 필터를 변경하세요.</p></div>'}${page !== "home" ? `<div class="actions"><button data-page="${Math.max(0, offset - 24)}" ${offset === 0 ? "disabled" : ""}>이전</button><span>${offset + 1}–${offset + result.items.length} / ${result.total}</span><button data-page="${offset + 24}" ${offset + 24 >= result.total ? "disabled" : ""}>다음</button></div>` : ""}`;
+      body = `<div class="page-heading"><div><h1>${page === "home" ? "나의 자료, 한곳에서." : page === "search" ? "본문 키워드 검색" : "자료 보관함"}</h1><p>실제 등록한 파일만 표시합니다.</p></div></div>${searchForm()}<div class="notice">PDF · DOCX · TXT · MD · PPTX · XLSX · 이미지 지원. 본문 키워드 검색입니다. AI는 설정과 문서별 전송 동의가 필요합니다. 자연어 검색에서 로컬 의미 검색을 제공합니다. OCR은 미구현입니다.</div><div class="filter-bar"><label>파일 형식 <select id="real-kind"><option value="">전체</option>${["PDF", "DOCX", "TXT", "MD", "PPTX", "XLSX", "PNG", "JPG", "URL"].map((k) => `<option ${kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></label>${controls({ category, sort, view, esc })}</div><div class="section-title"><h2>${page === "home" ? "최근 자료" : "검색 대상"} ${result.total}개</h2><span>업로드 사본과 연결 원본을 함께 표시합니다.</span></div>${result.items.length ? `<div class="${view === "list" ? "doc-list" : "cards"}">${result.items.map(fileCard).join("")}</div>` : '<div class="empty"><h2>표시할 자료가 없습니다.</h2><p>파일을 등록하거나 검색어와 필터를 변경하세요.</p></div>'}${page !== "home" ? `<div class="actions"><button data-page="${Math.max(0, offset - 24)}" ${offset === 0 ? "disabled" : ""}>이전</button><span>${offset + 1}–${offset + result.items.length} / ${result.total}</span><button data-page="${offset + 24}" ${offset + 24 >= result.total ? "disabled" : ""}>다음</button></div>` : ""}`;
       if (page === "home") {
         const info = await api("/overview");
         body += `<section class="panel"><h2>최근 확인한 문서</h2>${info.recent.map((d) => `<p><a href="#detail/${d.id}">${esc(d.filename)}</a></p>`).join("") || "<p>아직 확인한 문서가 없습니다.</p>"}<h2>연결된 폴더 ${info.folders.length}개</h2>${info.folders.map((f) => `<p>${esc(f.path)} · ${esc(f.status)}</p>`).join("")}<a href="#folders">폴더 관리</a><p>AI 미요청(동의 전) ${info.ai_states.not_requested || 0} · AI 실패 ${info.ai_states.failed || 0} · AI 설정 필요 ${info.ai_states.configuration_required || 0} · 추출 실패 ${info.states.failed || 0} · 본문 없음 ${info.states.no_text || 0} · 원본 미확인 ${info.states.missing || 0}</p></section>`;
@@ -328,5 +343,6 @@ install(app, {
     });
   },
 });
+installSearch(app, { api, render, toast, scope: () => ({ kind, category }) });
 addEventListener("hashchange", render);
 render();

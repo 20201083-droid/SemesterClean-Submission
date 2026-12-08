@@ -118,10 +118,45 @@
 #real-search input {
   min-width: 0;
 }
+#real-search button {
+  flex-shrink: 0;
+  width: auto;
+  min-width: 72px;
+  height: 40px;
+  white-space: nowrap;
+  color: white;
+}
 #real-note {
   width: 100%;
   font: inherit;
 }
 #real-drop:focus-visible {
   outline: 2px solid #6668d9;
+}
+.search-result {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#rag-prepare {
+  display: grid;
+  gap: 14px;
+}
+#rag-preview section {
+  padding: 16px 0;
+  border-bottom: 1px solid #e6e9f1;
+}
+#rag-preview label,
+#rag-preview a,
+#rag-preview small {
+  display: block;
+  margin-block: 8px;
+}
+#rag-preview blockquote,
+#rag-result blockquote {
+  margin: 16px 0;
+  padding: 16px;
+  border-left: 3px solid #6862dc;
+  background: #f5f3ff;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
 }
