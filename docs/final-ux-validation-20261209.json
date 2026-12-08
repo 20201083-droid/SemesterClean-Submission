@@ -1,0 +1,224 @@
+{
+  "date": "2026-12-09",
+  "branch": "feature/real-service-mvp",
+  "tested_code_commit": "46dfac7942becb12047511d6922e8e43795a4aa2",
+  "status": "approved UX implementation completed; 15 audit issues resolved, folder UX partially improved",
+  "tests": {
+    "backend": {
+      "passed": 37,
+      "seconds": 175.14
+    },
+    "playwright": {
+      "passed": 30,
+      "minutes": 3.7,
+      "archived_prototype": 20,
+      "real_service": 10
+    },
+    "build": "passed; archived Three.js chunk warning only",
+    "pip_check": "passed"
+  },
+  "audit_issues": [
+    {
+      "id": "U01",
+      "problem": "홈·보관함 중복 및 최근 자료 개수 불일치",
+      "status": "해결",
+      "change": "기본 보관함으로 통합. 최신순 전체 목록·최근 확인 문서·간결한 처리 상태를 제공. 기존 링크 별칭 유지.",
+      "sources": "prototype/src/service.js, prototype/src/search-rag.js"
+    },
+    {
+      "id": "U02",
+      "problem": "카드 분류·태그 부재와 UUID 경로 과다 노출",
+      "status": "해결",
+      "change": "카테고리·태그·출처 종류를 표시하고 실제 경로는 상세의 접기 영역에서 확인.",
+      "sources": "prototype/src/service.js"
+    },
+    {
+      "id": "U03",
+      "problem": "목록 가로 넘침",
+      "status": "해결",
+      "change": "minmax(0,1fr) 기반 목록. 최종 캡처에서 문서 폭 1440/1280px가 뷰포트와 일치. 긴 한글 이름은 줄임·전체 title 제공.",
+      "sources": "prototype/src/service.css, prototype/tests/final-ux.spec.js"
+    },
+    {
+      "id": "U04",
+      "problem": "자료 추가의 큰 여백 및 작성 메모 유실",
+      "status": "해결",
+      "change": "드롭 영역 축소·섹션 이동 링크. 직접 메모 작성 초안을 탭 세션 30분 보존.",
+      "sources": "prototype/src/service.js, prototype/src/service-state.js"
+    },
+    {
+      "id": "U05",
+      "problem": "문서 상세의 과도한 여백과 핵심 기능 발견 어려움",
+      "status": "해결",
+      "change": "상단 요약·분류 변경·관련 자료, 옆 메모, 아래 본문과 접힌 기술 정보로 재배치.",
+      "sources": "prototype/src/service.js, prototype/src/service-features.js"
+    },
+    {
+      "id": "U06",
+      "problem": "관련 자료의 24개 평문 문서 선택 목록",
+      "status": "해결",
+      "change": "독립 메뉴 제거. 공통 상세에서 문서 ID를 기준으로 진입. 이전 독립 주소는 보관함으로 안내.",
+      "sources": "prototype/src/service.js"
+    },
+    {
+      "id": "U07",
+      "problem": "약한 관련성 및 기준 문서·탐색 역할 불명확",
+      "status": "해결",
+      "change": "기준 문서·형식·발췌·실제 이유·상세/재탐색 버튼. 카테고리 단독 추천 제외, 일반 표현 제거, 본문 공통 표현 기준 강화.",
+      "sources": "backend/relations.py, backend/tests/test_relations_quality.py"
+    },
+    {
+      "id": "U08",
+      "problem": "검색 19건·보관함 0건 불일치 및 상단 설명 과다",
+      "status": "해결",
+      "change": "기존 키워드 전용 보관함 경로 대신 같은 /api/search 하이브리드 경로 사용. 동일 질의·필터·별칭 결과 일치 확인. 색인 안내는 접기. 새 검색은 관련도순으로 시작하고 목록에도 실제 발췌·일치 근거를 표시한다. 전체 보관함의 기본값은 최신순이다.",
+      "sources": "prototype/src/search-rag.js, prototype/tests/final-ux.spec.js"
+    },
+    {
+      "id": "U09",
+      "problem": "AI 질문 탭의 무관한 정렬·보기 제어",
+      "status": "해결",
+      "change": "문서 검색 / 내 자료에 질문의 역할 설명. AI 질문에는 자료 범위 필터만 유지.",
+      "sources": "prototype/src/search-rag.js"
+    },
+    {
+      "id": "U10",
+      "problem": "RAG 답변 가림·완료 뒤 미동의처럼 표시·새로고침 소실",
+      "status": "해결",
+      "change": "답변·출처 우선, 전송 완료 기록 접기. 질문/최소 답변·인용만 탭 세션 30분 보존. 발췌 전체·토큰·동의는 비저장. 자동 재호출 없음.",
+      "sources": "prototype/src/search-rag.js, prototype/src/service-state.js"
+    },
+    {
+      "id": "U11",
+      "problem": "폴더 절대 경로 입력 부담·긴 경로·원시 날짜",
+      "status": "부분 개선",
+      "change": "긴 경로 줄바꿈과 한국 시간 날짜 표시·상태·원본 보존 안내 개선. 네이티브 폴더 선택기는 이번 범위에 추가하지 않아 절대 경로 직접 입력은 유지.",
+      "sources": "prototype/src/service-features.js, prototype/src/service.css"
+    },
+    {
+      "id": "U12",
+      "problem": "설정의 긴 기술 설명과 큰 제어",
+      "status": "해결",
+      "change": "실행 명령·현재 등록 상태·제공자/모델을 정돈하고 키 설정 기술 안내를 접기. 실제 폴더 관리는 전용 화면 링크.",
+      "sources": "prototype/src/service-features.js"
+    },
+    {
+      "id": "U13",
+      "problem": "삭제 확인창 대상 파일명 누락",
+      "status": "해결",
+      "change": "파일명·사본/연결 원본 영향·복구 한계를 표시하는 접근 가능한 대화상자. 기본 초점 취소. 실제 제거 후 PC 원본 바이트 보존 확인.",
+      "sources": "prototype/src/confirm-document.js"
+    },
+    {
+      "id": "U14",
+      "problem": "고정 카테고리·관리 부재·빈 결과 1–0/0",
+      "status": "해결",
+      "change": "실제 DB 기반 카테고리 CRUD·문서 지정·AI 추천 별도 보관·재분석 보호·안전한 삭제 이동. 빈 결과 0–0/0·필터 초기화.",
+      "sources": "backend/categories.py, prototype/src/category-ui.js"
+    },
+    {
+      "id": "U15",
+      "problem": "활성 검색 버튼 명암 대비 부족",
+      "status": "해결",
+      "change": "기본/호버/비활성/초점 구분. 기본 흰색 글자와 #6155ce 배경의 AA 4.5:1 이상을 브라우저 계산으로 검증.",
+      "sources": "prototype/src/service.css, prototype/tests/final-ux.spec.js"
+    },
+    {
+      "id": "U16",
+      "problem": "UTC 날짜 표시 및 모호한 목록 복귀",
+      "status": "해결",
+      "change": "저장된 UTC는 유지하고 Asia/Seoul로 표시. 문서/관련 자료/보관함/추가 문맥과 페이지·검색·필터·스크롤 복귀 상태 유지.",
+      "sources": "prototype/src/service-state.js, prototype/src/service.js"
+    }
+  ],
+  "actual_groq": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "analysis": "actual HTTP 200; summary/category/tags saved",
+    "manual_category": "manual security research category retained while separate AI recommendation updated",
+    "rag_http": 200,
+    "rag_status": "answered",
+    "answer": "데이터베이스에 권한을 과도하게 주면 정보 유출과 무단 수정을 비롯한 보안 위험이 증가합니다. 검토 회의는 다음 주 월요일에, 보안 시연은 금요일에 진행됩니다.",
+    "citations": [
+      {
+        "filename": "접근권한_수업과제.txt",
+        "quote": "사용자에게 필요 이상의 데이터베이스 접근 권한을 부여하면 정보 유출과 무단 수정 같은 보안 위험이 증가한다."
+      },
+      {
+        "filename": "접근권한_수업과제.txt",
+        "quote": "검토 회의는 다음 주 월요일, 보안 시연은 금요일에 진행한다."
+      }
+    ],
+    "consent": "only explicitly selected synthetic primary document sent",
+    "failure_observation": "Some real generated citations failed source validation and were blocked with HTTP 502. A fresh consented call succeeded. No unsupported citation was accepted."
+  },
+  "search": {
+    "keyword": 0,
+    "hybrid": 10,
+    "primary_found": true
+  },
+  "folders": {
+    "poll_interval_seconds": 2,
+    "add_ms": 4030,
+    "update_ms": 4152,
+    "rename_ms": 4250,
+    "delete_state": "missing reflected",
+    "disconnect": "source bytes preserved"
+  },
+  "restart": {
+    "documents": 27,
+    "content_ai_notes_categories_unchanged": true,
+    "folders_unchanged": true,
+    "semantic_chunks": 27,
+    "integrity": "ok",
+    "key_registered": true,
+    "semantic_indexed": 27
+  },
+  "user_data": {
+    "documents": 3,
+    "content_note_summary_category_tag_hash_unchanged": true,
+    "original_files_unchanged": true,
+    "dpapi_file_unchanged": true,
+    "integrity": "ok",
+    "semantic_indexed": 3,
+    "schema_version": 3,
+    "real_user_docs_sent_to_external_ai": false
+  },
+  "screenshots": {
+    "gallery": "../prototype/qa/screenshots/final-ux-20261209/index.html",
+    "png_count": 62,
+    "desktop": [
+      1440,
+      1280
+    ],
+    "mobile": "390x844",
+    "private_account_path": "masked in folder screenshots; screenshots excluded from Git"
+  },
+  "limitations": [
+    "Folder selection still requires an absolute path.",
+    "OCR, in-flight file cancellation, undo bin, native folder picker and backup UI are not implemented.",
+    "RAG source validation checks IDs and literal quotes, not every semantic claim; no guarantee that every provider response succeeds.",
+    "Personal-scale bounded keyword/semantic/relationship search; no large corpus quality/performance guarantee.",
+    "Original PRD/SRS 3D/offline requirements differ from approved current related-exploration/Groq design; professor acceptance remains an assessment question.",
+    "No new PPT file was requested or created."
+  ],
+  "menu": [
+    "자료 보관함 (문서 검색 / 내 자료에 질문)",
+    "연결된 폴더",
+    "공통 자료 추가",
+    "필터 옆 카테고리 관리",
+    "하단 설정 · 실행 안내",
+    "문서 상세에서 관련 자료 탐색"
+  ],
+  "git": "feature branch only; no main edit, history rewrite or force push; publication verified separately in final report",
+  "search_visual": {
+    "sort_on_submit": "relevance",
+    "list_excerpt_visible": true,
+    "top_document_verified": "접근권한_수업과제.txt"
+  },
+  "qa_cleanup": {
+    "servers_8002_5176_stopped": true,
+    "copied_encrypted_key_removed": true,
+    "original_user_key_preserved": true
+  }
+}
