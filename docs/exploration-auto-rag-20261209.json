@@ -1,0 +1,150 @@
+{
+  "date": "2026-12-09",
+  "branch": "feature/real-service-mvp",
+  "tested_code_commit": "2c479b9161b6b424ce2db6c2d48b070a19f87a83",
+  "tests": {
+    "backend": 39,
+    "backend_seconds": 177.61,
+    "playwright": 32,
+    "playwright_minutes": 4.6,
+    "production_build": "passed",
+    "pip_check": "passed"
+  },
+  "checks": [
+    {
+      "feature": "카테고리 갤러리·미분류",
+      "result": "성공",
+      "evidence": "실제 /api/categories 개수와 SQLite 문서로 표시. 가상 하위 폴더 없음."
+    },
+    {
+      "feature": "카테고리별 자료·메모·상세·관계·복귀",
+      "result": "성공",
+      "evidence": "카테고리 → 문서 → 실제 연결 이유 → 다른 문서 중심 → 이전 위치/공통 상세로 이동. 검색 상태와 분리."
+    },
+    {
+      "feature": "카테고리 변경 반영",
+      "result": "성공",
+      "evidence": "동일 카테고리 ID의 이름 변경, 삭제된 경로 안내, 미분류 이동을 실제 CRUD와 브라우저로 검증."
+    },
+    {
+      "feature": "최초 승인·거부·해제",
+      "result": "성공",
+      "evidence": "제공자별 안내 버전 승인. 거부 전 RAG 요청 0회. 승인 후 /rag/ask만 사용. 해제 후 질문·이전 API 우회 차단."
+    },
+    {
+      "feature": "승인 영속성",
+      "result": "성공",
+      "evidence": "브라우저 새로고침에 유지. 별도 서버 객체를 다시 생성한 시험에서도 동일 DB 승인 개정 유지. 제공자 변경 시 해제."
+    },
+    {
+      "feature": "13주차 자동 질문",
+      "result": "실제 Groq 성공",
+      "evidence": "13주차 자료의 주요 내용을 요약해줘 → 13주차 강의/실습 2개 자동 선택, 12주차·레시피 제외, Groq HTTP 200 및 실제 인용."
+    },
+    {
+      "feature": "후속·다시 질문·출처·캐시",
+      "result": "성공",
+      "evidence": "직전 질문 주제를 추가 질문에 사용. 토픽 sensors/temperature 및 ESP32 응답을 원문과 비교. 출처 상세 이동·복귀·새로고침 시 추가 외부 호출 0회."
+    },
+    {
+      "feature": "근거 없는 질문",
+      "result": "성공",
+      "evidence": "99주차 질문은 해당 자료 없음으로 종료. 모델을 호출하지 않는 분기를 실제 서버와 자동 시험으로 확인."
+    },
+    {
+      "feature": "키 누락·API 오류·가짜 인용",
+      "result": "회귀 성공",
+      "evidence": "키 없는 실제 시험 서버의 412 UI, 승인 없는 403, 제공자 429·시간 초과·형식·인용 오류의 안전한 안내를 격리 시험으로 검증. 공급자 장애를 일부러 실제로 발생시키지는 않음."
+    },
+    {
+      "feature": "기존 AI 분석·분류·태그",
+      "result": "실제 Groq 성공",
+      "evidence": "최초 승인 후 문서별 체크 없이 명시적 분석 클릭. HTTP 200, AI 상태 ready, 수동 카테고리 유지."
+    },
+    {
+      "feature": "기존 파일·폴더·검색·메모",
+      "result": "회귀 성공",
+      "evidence": "39개 백엔드·32개 Playwright 회귀. 실제 파일/프로세스 재시작·폴더 갱신·삭제 보호·다운로드·검색 검증 유지."
+    },
+    {
+      "feature": "사용자 데이터",
+      "result": "보존",
+      "evidence": "기존 문서 4개와 내용·메모·AI 결과·분류·설정·원본·DPAPI 파일 지문 유지. 폴더는 last_scan만 정상 갱신."
+    }
+  ],
+  "actual_ai": {
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "question": "13주차 자료의 주요 내용을 요약해줘",
+    "status": "answered",
+    "http": 200,
+    "answer": "13주차 자료에서는 MQTT 기반의 IoT 메시징에 대해 다루며, 발행-구독 모델과 토픽, 브로커 역할을 설명한다. ESP32 온도 센서가 sensors/temperature 토픽에 데이터를 전송하고, QoS 0과 QoS 1의 전달 차이를 비교한다. 구독 클라이언트가 온도 값을 수신하는지 확인한다.",
+    "selected_sources": [
+      "IoT_SW_13주차_실습.md",
+      "IoT_SW_13주차_강의.txt"
+    ],
+    "citations": [
+      {
+        "filename": "IoT_SW_13주차_실습.md",
+        "quote": "MQTT의 발행 구독과 토픽, 브로커 역할을 확인한다."
+      },
+      {
+        "filename": "IoT_SW_13주차_실습.md",
+        "quote": "ESP32 온도 센서 데이터를 sensors/temperature 토픽으로 발행한다."
+      },
+      {
+        "filename": "IoT_SW_13주차_실습.md",
+        "quote": "QoS 0과 QoS 1의 전달 차이를 비교한다."
+      },
+      {
+        "filename": "IoT_SW_13주차_실습.md",
+        "quote": "구독 클라이언트가 온도 값을 수신하는지 확인한다."
+      },
+      {
+        "filename": "IoT_SW_13주차_강의.txt",
+        "quote": "QoS 0은 최대 한 번, QoS 1은 최소 한 번, QoS 2는 정확히 한 번 전달을 목표로 한다."
+      }
+    ],
+    "additional_topic_answer": "sensors/temperature",
+    "additional_followup_answer": "보드 이름은 ESP32이고, 토픽 이름은 sensors/temperature 입니다.",
+    "analysis": {
+      "http": 200,
+      "status": "ready",
+      "category_source": "manual"
+    },
+    "mocked": false
+  },
+  "permission": {
+    "default": "off",
+    "storage": "SQLite settings.ai_transmission",
+    "scope": "provider/version/revision; questions and explicitly clicked document analysis",
+    "rag_limit": "up to 5 documents / 600 characters each",
+    "analysis_limit": "filename + first 12000 characters, explicit action only",
+    "revocation": "blocks new requests; checks revision before/after calls; cannot retract already transmitted data",
+    "main_user_permission_changed": false
+  },
+  "user_data": {
+    "documents": 4,
+    "document_note_ai_category_unchanged": true,
+    "folder_configuration_unchanged": true,
+    "folder_last_scan_updates_expected": true,
+    "settings_unchanged": true,
+    "original_files_unchanged": true,
+    "dpapi_file_unchanged": true,
+    "integrity": "ok",
+    "main_ai_permission_enabled": false,
+    "key_registered": true,
+    "indexed": 4,
+    "total": 4
+  },
+  "capture_count": 46,
+  "capture_gallery": "../prototype/qa/screenshots/exploration-auto-rag/index.html",
+  "limitations": [
+    "No full semantic entailment checker: a valid literal citation does not prove every generated statement. An early QoS follow-up added a retransmission explanation not explicitly written in the fixture. The reported main summary and subsequent topic/board questions were checked against the original.",
+    "RAG uses bounded candidates and excerpts; a long lecture is not guaranteed to be fully summarized.",
+    "Follow-up uses one previous question topic, not permanent multi-turn conversational memory.",
+    "Native folder picker, OCR and undo bin remain unsupported.",
+    "OpenAI optional provider is retained but real external calls in this task were Groq only.",
+    "Original main user approval is left off. User must review and approve in their own service before personal documents can be sent."
+  ]
+}
