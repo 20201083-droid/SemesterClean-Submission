@@ -1,3 +1,4 @@
+from backend.tests.policy_helpers import approve
 import json
 from fastapi.testclient import TestClient
 from backend.app import create_app
@@ -17,6 +18,7 @@ def test_ai_consent_configuration_and_local_relationships(tmp_path,monkeypatch):
             docs.append(c.post('/api/documents',files={'file':(name,body.encode())}).json()['document'])
         ident=docs[0]['id']
         assert c.post(f'/api/documents/{ident}/analyze',json={'consent':False}).status_code==403
+        approve(c)
         assert c.post(f'/api/documents/{ident}/analyze',json={'consent':True}).status_code==412
         assert not calls
         monkeypatch.setenv('GROQ_API_KEY','test-only-not-a-real-secret')

@@ -1,3 +1,4 @@
+from backend.tests.policy_helpers import approve
 import json
 import httpx
 from fastapi.testclient import TestClient
@@ -11,6 +12,7 @@ def test_safe_provider_timeout_and_citation_failures(tmp_path, monkeypatch, capl
     with TestClient(create_app(tmp_path / 'data')) as c:
         c.put('/api/ai/config', json={'provider': 'groq', 'model': 'test'})
         d = c.post('/api/documents', files={'file': ('public.txt', '접근통제는 최소 권한 원칙을 적용합니다.'.encode())}).json()['document']
+        approve(c)
         question = {'question': '접근통제'}
         evidence = c.post('/api/rag/prepare', json=question).json()
         body = {**question, 'evidence_token': evidence['evidence_token'], 'consent_doc_ids': [d['id']]}

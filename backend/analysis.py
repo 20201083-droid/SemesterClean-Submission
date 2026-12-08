@@ -34,8 +34,11 @@ def get_config(request:Request):return config(request.app)
 
 @router.put('/ai/config')
 def put_config(request:Request,body:Config):
+    previous=config(request.app)['provider']
     with connect(request.app) as db:
         db.execute("INSERT OR REPLACE INTO settings VALUES('ai',?)",(body.model_dump_json(),))
+        if previous!=body.provider:
+            db.execute("DELETE FROM settings WHERE key='ai_transmission'")
     return config(request.app)
 
 
@@ -62,7 +65,8 @@ def request_completion(provider,model,key,filename,content,*,categories=None):
 
 @router.post('/documents/{ident}/analyze')
 def analyze(request:Request,ident:str,body:Consent):
-    if not body.consent: raise HTTPException(403,'문서 이름과 본문 앞 12,000자의 외부 전송에 대한 동의가 필요합니다.')
+    from .ai_policy import require
+    permission=require(request.app)
     doc=find(request.app,ident)
     if not doc['content']: raise HTTPException(422,'확보된 본문이 없습니다.')
     cfg=config(request.app)
@@ -77,17 +81,24 @@ def analyze(request:Request,ident:str,body:Consent):
         try:
             with connect(request.app) as db:
                 names=[r[0] for r in db.execute('SELECT name FROM categories')]
+            require(request.app,permission['revision'])
             result=Result.model_validate_json(request_completion(cfg['provider'],cfg['model'],key,doc['filename'],doc['content'][:12000],categories=names))
             tags=list(dict.fromkeys(unicodedata.normalize('NFC',t).strip().lstrip('#').lower()[:64] for t in result.tags if t.strip()))
             tags=[tag for tag in tags if tag]
+        except HTTPException:
+            raise
         except Exception:
             with connect(request.app) as db:db.execute("UPDATE documents SET ai_status='failed',ai_error='API 또는 결과 형식 오류입니다. 키·모델·한도를 확인한 뒤 재시도하세요.' WHERE id=?",(ident,))
             raise HTTPException(502,'AI 분석 실패: 키·모델 지원·한도·네트워크를 확인하세요. 로컬 검색은 계속 사용할 수 있습니다.')
         with connect(request.app) as db:
+            require(request.app,permission['revision'])
             db.execute('BEGIN IMMEDIATE')
             target=db.execute('SELECT id,name FROM categories WHERE name=?',(unicodedata.normalize('NFC',result.category).strip(),)).fetchone()
             category_id,category_name=(target['id'],target['name']) if target else ('uncategorized','미분류')
             changed=db.execute("UPDATE documents SET summary=?,category=CASE WHEN category_source='manual' THEN category ELSE ? END,category_id=CASE WHEN category_source='manual' THEN category_id ELSE ? END,ai_category_id=?,ai_category=?,tags=?,ai_status='ready',ai_error='',ai_provider=?,ai_model=?,ai_at=? WHERE id=? AND sha256=?",(result.summary,'' if category_id=='uncategorized' else category_name,category_id,category_id,category_name,json.dumps(tags,ensure_ascii=False),cfg['provider'],cfg['model'],datetime.now(timezone.utc).isoformat(),ident,doc['sha256'])).rowcount
         if not changed:raise HTTPException(409,'분석 중 자료가 수정·제거되어 결과를 저장하지 않았습니다.')
         return public(find(request.app,ident))
-    finally:analysis_lock.release()
+    finally:
+        with connect(request.app) as db:
+            db.execute("UPDATE documents SET ai_status='interrupted',ai_error='AI 설정이 변경되었거나 분석이 중단되었습니다.' WHERE id=? AND ai_status='running'",(ident,))
+        analysis_lock.release()

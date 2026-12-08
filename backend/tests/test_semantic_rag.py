@@ -1,3 +1,4 @@
+from backend.tests.policy_helpers import approve
 import json
 import time
 from fastapi.testclient import TestClient
@@ -58,6 +59,7 @@ def test_rag_consent_references_and_missing_key(tmp_path,monkeypatch):
         assert prepared['sources'][0]['id']==d['id'] and not calls
         body={**q,'evidence_token':prepared['evidence_token'],'consent_doc_ids':[]}
         assert c.post('/api/rag/answer',json=body).status_code==403
+        approve(c)
         body['consent_doc_ids']=[d['id']]
         assert c.post('/api/rag/answer',json=body).status_code==412
         monkeypatch.setenv('GROQ_API_KEY','test-only')

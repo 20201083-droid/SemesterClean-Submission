@@ -1,3 +1,4 @@
+from backend.tests.policy_helpers import approve
 import json
 import sqlite3
 from fastapi.testclient import TestClient
@@ -24,6 +25,7 @@ def test_categories_crud_manual_ai_and_restart(tmp_path, monkeypatch):
         assert c.patch(route, json={'category_id': 'missing'}).status_code == 404
         assert c.patch(route, json={'category_id': cat['id']}).json()['category_source'] == 'manual'
         c.put('/api/ai/config', json={'provider': 'groq', 'model': 'test-model'})
+        approve(c)
         calls = []
         def complete(*args, **kwargs):
             calls.append(kwargs['categories'])

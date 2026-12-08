@@ -87,6 +87,8 @@ def create_app(data_dir=None):
     from .analysis import router as analysis_router
     from .relations import router as relations_router
     app.include_router(analysis_router)
+    from .ai_policy import router as policy_router
+    app.include_router(policy_router)
     app.include_router(relations_router)
     from .web_capture import router as web_router
     app.include_router(web_router)

@@ -1,3 +1,4 @@
+from backend.tests.policy_helpers import approve
 import json
 import subprocess
 import sys
@@ -46,6 +47,7 @@ def test_corrupt_or_missing_key_keeps_local_management_working(tmp_path, monkeyp
         doc = c.post('/api/documents', files={'file': ('sample.txt', '로컬설정검색검증'.encode())}).json()['document']
         assert c.get('/api/documents', params={'q': '로컬설정검색검증'}).json()['total'] == 1
         assert c.get(doc['original_url']).content == '로컬설정검색검증'.encode()
+        approve(c)
         assert c.post('/api/documents/'+doc['id']+'/analyze', json={'consent': True}).status_code == 412
 
 
@@ -89,6 +91,7 @@ def test_saved_key_analysis_and_rag_require_separate_consent(tmp_path, monkeypat
         doc = c.post('/api/documents', files={'file': ('synthetic.txt', '데이터베이스에 과도한 권한을 부여하면 보안 위험이 증가한다.'.encode())}).json()['document']
         assert c.post('/api/documents/'+doc['id']+'/analyze', json={'consent': False}).status_code == 403
         assert calls == []
+        approve(c)
         assert c.post('/api/documents/'+doc['id']+'/analyze', json={'consent': True}).status_code == 200
         for _ in range(200):
             if c.get('/api/semantic/status').json()['indexed'] == 1:
