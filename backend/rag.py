@@ -11,6 +11,10 @@ from .local_settings import api_key
 router=APIRouter(prefix='/api/rag');gate=threading.Lock()
 
 
+class InvalidCitation(ValueError):
+    pass
+
+
 class Question(BaseModel):
     question:str=Field(min_length=2,max_length=1000)
     kind:str=''
@@ -67,12 +71,22 @@ def answer(request:Request,body:Answer):
             raw=json.loads(generate(cfg,key,body.question,sent));citations=[]
             for cite in raw.get('citations',[]):
                 source=next((s for s in allowed if s['id']==cite.get('id')),None);quote=cite.get('quote','')
-                if not source or not isinstance(quote,str) or len(quote.strip())<3 or quote not in source['text']:raise ValueError('지원되지 않는 인용')
+                if not source or not isinstance(quote,str) or len(quote.strip())<3 or quote not in source['text']:raise InvalidCitation()
                 citations.append({**source,'quote':quote})
             if not citations:return {'status':'insufficient_evidence','answer':'저장된 자료에서 충분한 근거를 찾지 못했습니다.','citations':[]}
             text=raw['answer']
             if not isinstance(text,str) or not text or len(text)>8000:raise ValueError('답변 형식 오류')
-        except Exception:raise HTTPException(502,'AI 호출 또는 근거 검증 실패입니다. 기본 검색은 사용할 수 있습니다.')
+        except httpx.HTTPStatusError as exc:
+            # Never expose the exception/request/response body, which may include credentials.
+            raise HTTPException(502,f'AI 제공자 요청 실패 (HTTP {exc.response.status_code}). 모델·한도·등록 상태를 확인한 뒤 다시 동의하고 시도하세요. 기본 검색은 사용할 수 있습니다.') from None
+        except (httpx.TimeoutException, TimeoutError):
+            raise HTTPException(502,'AI 제공자의 응답 시간이 초과되었습니다. 잠시 후 다시 동의하고 시도하세요. 기본 검색은 사용할 수 있습니다.') from None
+        except InvalidCitation:
+            raise HTTPException(502,'AI 답변의 인용이 허용된 원문과 일치하지 않아 표시하지 않았습니다. 다시 동의하고 시도하세요.') from None
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise HTTPException(502,'AI 응답 형식 검증에 실패해 답변을 표시하지 않았습니다. 다시 동의하고 시도하세요.') from None
+        except Exception:
+            raise HTTPException(502,'AI 연결에 실패했습니다. 기본 검색은 사용할 수 있습니다.') from None
         for s in allowed:
             if find(request.app,s['id'])['sha256']!=s['sha256']:raise HTTPException(409,'자료가 변경되었습니다. 다시 질문하세요.')
         return {'status':'answered','answer':text,'citations':citations,'provider':cfg['provider'],'model':cfg['model']}
