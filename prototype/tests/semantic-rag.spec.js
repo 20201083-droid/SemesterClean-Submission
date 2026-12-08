@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 test.use({ baseURL: "http://127.0.0.1:5175" });
-test("실제 의미 검색과 RAG 발췌 동의·설정 필요·출처 복귀", async ({ page }) => {
+test("실제 의미 검색·최초 승인 거부/허용·키 누락·설정 해제", async ({
+  page,
+}) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const stamp = Date.now();
@@ -59,17 +61,24 @@ test("실제 의미 검색과 RAG 발췌 동의·설정 필요·출처 복귀", 
     await page
       .locator("#rag-question")
       .fill("데이터베이스에 권한을 너무 많이 주면 어떤 문제가 생기나요?");
-    await page.locator("#rag-prepare button.primary").click();
-    await expect(page.locator("#rag-preview")).toContainText(
-      "전송할 자료와 범위 확인",
+    await page.locator("#rag-ask button.primary").click();
+    await expect(page.locator("#ai-permission-dialog")).toContainText(
+      "AI 외부 전송 사용 설정",
     );
-    await expect(page.locator("[data-rag-consent]").first()).not.toBeChecked();
-    await expect(page.locator("#rag-preview")).toContainText("AI 설정 필요");
-    await expect(page.locator("#rag-answer")).toBeDisabled();
-    await page.screenshot({
-      path: "qa/screenshots/rag-consent-1440.png",
-      fullPage: true,
-    });
+    await page.locator("[data-permission-deny]").click();
+    await expect(page.locator("main")).toContainText(
+      "외부 호출하지 않았습니다",
+    );
+    expect(
+      (await (await page.request.get("/api/ai/transmission")).json()).enabled,
+    ).toBe(false);
+    await page.locator("#rag-ask button.primary").click();
+    await page.locator("[data-permission-accept]").click();
+    await expect(page.locator("main")).toContainText("AI 설정 필요");
+    await expect(page.locator("[data-rag-consent]")).toHaveCount(0);
+    await expect(page.locator("#rag-question")).toHaveValue(
+      "데이터베이스에 권한을 너무 많이 주면 어떤 문제가 생기나요?",
+    );
     for (const [width, height] of [
       [1280, 720],
       [390, 844],
@@ -80,16 +89,13 @@ test("실제 의미 검색과 RAG 발췌 동의·설정 필요·출처 복귀", 
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-      await expect(page.locator("#rag-prepare button.primary")).toBeVisible();
+      await expect(page.locator("#rag-ask button.primary")).toBeVisible();
     }
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.locator("#rag-preview a").first().click();
-    await expect(page.locator(".real-paper")).toBeVisible();
-    await page.getByRole("link", { name: "보관함으로 돌아가기" }).click();
-    await expect(page.locator("#rag-question")).toHaveValue(
-      "데이터베이스에 권한을 너무 많이 주면 어떤 문제가 생기나요?",
+    await page.goto("/#settings");
+    await page.locator("[data-disable-ai]").click();
+    await expect(page.locator(".ai-permission-settings")).toContainText(
+      "허용 안 함",
     );
-    await expect(page.locator("#rag-preview")).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     for (const id of ids)

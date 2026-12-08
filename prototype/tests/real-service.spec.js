@@ -64,7 +64,7 @@ test("실제 TXT 등록·본문 검색·원본 바이트·메모·새로고침",
       marker,
     );
     await page.goto("/#relations");
-    await expect(page.locator("main")).toContainText("자료 보관함");
+    await expect(page.locator("h1")).toHaveText("자료 탐색");
     for (const viewport of [
       { width: 1440, height: 900 },
       { width: 1280, height: 720 },

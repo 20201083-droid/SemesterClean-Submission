@@ -20,7 +20,7 @@ test("통합 별칭·검색 결과 일관성·카테고리 실제 CRUD·문서 �
   try {
     await page.goto("/#home");
     await expect(page).toHaveURL(/#library$/);
-    await expect(page.locator("nav a")).toHaveCount(2);
+    await expect(page.locator("nav a")).toHaveCount(3);
     await page.locator("[data-manage-categories]").click();
     await page.locator("#category-create input").fill(name);
     await page.locator("#category-create button").click();

@@ -86,7 +86,7 @@ test("선택 취소·실제 관련 자료 이동·근거·메뉴 제거·원본 
     );
     await job.getByRole("link").click();
     await expect(page.locator("main")).toContainText("AI 설정 필요");
-    await expect(page.locator("#ai-consent")).not.toBeChecked();
+    await expect(page.locator("#ai-consent")).toHaveCount(0);
     await page.getByRole("link", { name: /관련 자료 보기/ }).click();
     await expect(page.locator("main")).toContainText("본문 문자열 유사도");
     await page.getByRole("link", { name: b, exact: true }).click();
