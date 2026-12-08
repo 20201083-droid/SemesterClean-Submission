@@ -59,15 +59,17 @@ npm run dev -- --port 5173 --strictPort
 
 접속: [SemesterClean](http://127.0.0.1:5173/#search). 이미 실행 중인 포트에 중복 실행하지 않는다.
 
-RAG 외부 호출을 하려면 백엔드를 종료하고 **백엔드를 다시 실행할 같은 PowerShell 7 터미널**에서 설정한다. `.env.example`은 참고용이고 `.env`를 자동 로드하지 않는다. 설정 화면에 이미 저장된 모델은 환경 변수보다 우선한다.
+RAG 외부 호출 전에 기존 Groq 키를 한 번 로컬에 암호화 저장한다. 백엔드가 이미 실행 중이면 먼저 Ctrl+C로 종료한다.
 
 ```powershell
-$env:GROQ_API_KEY = Read-Host 'Groq API key' -MaskInput
-$env:GROQ_MODEL = 'openai/gpt-oss-20b'
-.\.venv\Scripts\python.exe -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m backend.local_settings --set-groq
+.\.venv\Scripts\python.exe -m backend.local_settings --status
+.\start-backend.ps1
 ```
 
-API 키는 채팅·브라우저·Git에 넣지 않는다. 설정 화면은 키 값 대신 등록 여부만 보여준다. 다른 터미널에서 설정한 환경 변수는 이미 실행 중인 서버에 자동 반영되지 않는다. OpenAI는 기존 제공자 선택과 `OPENAI_API_KEY`를 사용한다.
+키는 숨김 입력이며 `local-data/private/groq-api-key.dpapi`에 Windows 현재 사용자 암호화로 저장한다. Git에서 제외하고 서버가 시작할 때 자동으로 읽는다. 키가 없거나 읽기 실패해도 로컬 검색은 계속 동작한다. 설정 화면에서 Groq / `openai/gpt-oss-20b`를 확인한다. 저장된 제공자·모델 설정은 기존대로 유지하며 키 저장 명령이 이를 덮어쓰지 않는다.
+
+환경 변수 방식도 지원하며 명시적인 환경 변수(빈 값 포함)가 저장한 키보다 우선한다. OpenAI는 기존 `OPENAI_API_KEY`를 사용한다. `.env`는 자동 로드하지 않는다. 키를 채팅·브라우저·Git에 넣지 않는다. 실제 RAG 시험은 비개인 문서의 발췌를 확인하고 문서별 전송에 동의한 후 수행한다. 자세한 방법은 [로컬 AI 설정](LOCAL_AI_SETTINGS.md)에 있다.
 
 ## 검증 근거와 구분
 

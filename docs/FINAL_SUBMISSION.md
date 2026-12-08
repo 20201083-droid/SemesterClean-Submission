@@ -71,7 +71,7 @@
 
 설치·명령·환경 변수는 [README](../README.md)에 있다. 기본 포트는 백엔드 8000, 프론트엔드 5173이며 기본 데이터는 `local-data`다. 각 터미널의 Ctrl+C로 종료한다.
 
-Groq는 `GROQ_API_KEY`와 지원 모델 ID, OpenAI는 `OPENAI_API_KEY` 및 설정 화면의 호환 모델이 필요하다. 모델 ID를 코드에 고정하지 않았다. 환경 변수를 바꾼 후에는 백엔드 프로세스를 다시 실행한다. `.env.example`은 자동 로드하지 않는다. 문서별 동의가 없으면 설정된 키가 있어도 본문을 전송하지 않는다.
+Groq는 `GROQ_API_KEY`와 지원 모델 ID, OpenAI는 `OPENAI_API_KEY` 및 설정 화면의 호환 모델이 필요하다. 모델 ID를 코드에 고정하지 않았다. Windows에서는 `python -m backend.local_settings --set-groq`로 키를 암호화해 로컬 저장하고 백엔드가 시작할 때 읽는다. 키 파일은 Git에서 제외한다. 환경 변수도 지원하며 설정 변경 후에는 백엔드 프로세스를 다시 실행한다. `.env.example`은 자동 로드하지 않는다. 상세 절차는 [로컬 AI 설정](LOCAL_AI_SETTINGS.md)에 있다. 문서별 동의가 없으면 설정된 키가 있어도 본문을 전송하지 않는다.
 
 ## 평가 항목별 구현 증거
 

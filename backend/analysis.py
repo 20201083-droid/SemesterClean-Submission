@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from .app import connect
 from .documents import find, public
+from .local_settings import api_key
 
 router=APIRouter(prefix='/api')
 analysis_lock=threading.Lock()
@@ -24,7 +25,7 @@ def config(app):
     with connect(app) as db:
         row=db.execute("SELECT value FROM settings WHERE key='ai'").fetchone()
     values=json.loads(row[0]) if row else {'provider':'groq','model':os.environ.get('GROQ_MODEL','')}
-    return {**values,'configured': bool(os.environ.get(values['provider'].upper()+'_API_KEY')),'transmission_default':False,'max_content_chars':12000}
+    return {**values,'configured': bool(api_key(app,values['provider'])),'local_key_error':app.state.private_ai_error,'transmission_default':False,'max_content_chars':12000}
 
 
 @router.get('/ai/config')
@@ -64,7 +65,7 @@ def analyze(request:Request,ident:str,body:Consent):
     doc=find(request.app,ident)
     if not doc['content']: raise HTTPException(422,'확보된 본문이 없습니다.')
     cfg=config(request.app)
-    key=os.environ.get(cfg['provider'].upper()+'_API_KEY')
+    key=api_key(request.app,cfg['provider'])
     if not key or not cfg['model']:
         with connect(request.app) as db:db.execute("UPDATE documents SET ai_status='configuration_required',ai_error='AI 설정 필요: 서버 API 키와 모델을 설정하세요.' WHERE id=?",(ident,))
         raise HTTPException(412,'AI 설정 필요: 서버 API 키와 모델을 설정하세요.')

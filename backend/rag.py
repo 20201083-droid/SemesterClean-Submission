@@ -1,6 +1,5 @@
 import hashlib
 import json
-import os
 import threading
 import httpx
 from fastapi import APIRouter, HTTPException, Request
@@ -8,6 +7,7 @@ from pydantic import BaseModel,Field
 from .analysis import config,BASES
 from .documents import find
 from .search import hybrid
+from .local_settings import api_key
 router=APIRouter(prefix='/api/rag');gate=threading.Lock()
 
 
@@ -58,7 +58,7 @@ def answer(request:Request,body:Answer):
     if prepared['evidence_token']!=body.evidence_token:raise HTTPException(409,'자료·검색 결과·AI 설정이 바뀌었습니다. 미리보기를 다시 확인하세요.')
     allowed=[s for s in prepared['sources'] if s['id'] in body.consent_doc_ids]
     if not allowed:return {'status':'insufficient_evidence','answer':'동의한 자료에 충분한 근거가 없습니다.','citations':[]}
-    cfg=config(request.app);key=os.environ.get(cfg['provider'].upper()+'_API_KEY')
+    cfg=config(request.app);key=api_key(request.app,cfg['provider'])
     if not key or not cfg['model']:raise HTTPException(412,'AI 설정 필요: 서버 키와 모델을 설정하세요.')
     if not gate.acquire(blocking=False):raise HTTPException(409,'질문 답변이 진행 중입니다.')
     try:

@@ -74,13 +74,17 @@ FTS5 trigram은 3자 이상 부분 문자열을 검색하고 2자 이하 검색�
 
 외부 전송은 기본 비활성입니다. 키가 없으면 ‘AI 설정 필요’로 표시하고 로컬 보관·검색은 계속 사용할 수 있습니다. API 키를 소스·브라우저·Git·채팅에 넣지 마세요. `.env.example`은 변수명 참고용이며 자동 로드하지 않습니다.
 
-백엔드를 종료한 뒤 같은 터미널에서 환경 변수를 설정하고 다시 실행하세요. PowerShell 7에서는 키 입력을 숨길 수 있습니다.
+Windows에서는 키를 한 번 숨김 입력해 **Windows 사용자 계정으로 암호화한 로컬 설정**에 저장할 수 있습니다. 기존에 사용한 Groq 키를 그대로 입력하세요. 새로 발급할 필요는 없습니다.
 
 ```powershell
-$env:GROQ_API_KEY = Read-Host 'Groq API key' -MaskInput
-$env:GROQ_MODEL = 'openai/gpt-oss-20b'
-.\.venv\Scripts\python.exe -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m backend.local_settings --set-groq
+.\.venv\Scripts\python.exe -m backend.local_settings --status
+.\start-backend.ps1
 ```
+
+이미 백엔드가 실행 중이면 먼저 해당 터미널에서 Ctrl+C로 종료하세요. 이후에는 `start-backend.ps1`만 실행하면 됩니다. 별도 프론트엔드 터미널의 `start-frontend.ps1`도 기존대로 사용합니다. 직접 Uvicorn으로 실행해도 같은 로컬 설정을 읽습니다.
+
+암호화 파일은 기본 `local-data/private/groq-api-key.dpapi`이며 `.gitignore`의 `/local-data/`와 `*.dpapi`로 제외합니다. 평문 `.env` 파일은 만들거나 읽지 않습니다. 환경 변수 방식도 유지하며 명시적인 환경 변수(빈 값 포함)가 로컬 키보다 우선합니다. 키 파일이 없거나 손상되어도 기본 파일 관리·검색은 동작합니다. 설정 화면에는 등록 여부와 안전한 오류 안내만 표시합니다. 자세한 재설정·보관 방식은 [로컬 AI 설정 안내](docs/LOCAL_AI_SETTINGS.md)에 있습니다.
 
 설정 화면에서도 제공자와 모델 ID를 저장할 수 있습니다. OpenAI는 `OPENAI_API_KEY` 환경 변수와 설정 화면의 OpenAI 제공자·호환 모델을 사용합니다. 모델명은 코드에 고정하지 않았습니다. 모델별 JSON 출력 지원·요금·한도는 제공자에서 확인하세요.
 

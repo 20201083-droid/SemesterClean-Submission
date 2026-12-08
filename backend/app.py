@@ -45,6 +45,8 @@ def create_app(data_dir=None):
         return await call_next(request)
     app.state.root = Path(data_dir or os.environ.get("SEMESTERCLEAN_DATA_DIR", DEFAULT_DATA)).resolve()
     app.state.root.mkdir(parents=True, exist_ok=True)
+    from .local_settings import load_private_keys
+    app.state.private_ai_keys, app.state.private_ai_error = load_private_keys(app.state.root)
     (app.state.root / "originals").mkdir(exist_ok=True)
     with connect(app) as db:
         db.executescript("""

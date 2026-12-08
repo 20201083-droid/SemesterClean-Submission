@@ -163,3 +163,6 @@ exports/
 
 # Real service runtime originals and SQLite data
 /local-data/
+
+# Windows current-user encrypted AI credentials (also for custom data directories)
+*.dpapi
