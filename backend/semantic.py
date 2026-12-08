@@ -13,6 +13,8 @@ REVISION='761b726dd34fb83930e26aab4e9ac3899aa1fa78'
 MODEL_DIR=Path(__file__).resolve().parents[1]/'local-data/models/multilingual-e5-small'
 MODEL_KEY=REPO+'@'+REVISION+':int8:mean:l2:384:chars600-overlap100-v1'
 router=APIRouter(prefix='/api/semantic')
+_encoders={}
+_encoder_guard=threading.Lock()
 
 
 def chunks(text):
@@ -36,6 +38,8 @@ class Encoder:
         self.session=None
         self.lock=threading.RLock()
     def load(self):
+        with self.lock:self._load()
+    def _load(self):
         if self.session is not None:return
         manifest=json.loads((self.path/'manifest.json').read_text(encoding='utf-8'))
         if manifest['model_key']!=MODEL_KEY:raise RuntimeError('모델 버전이 다릅니다. 모델을 다시 설치하세요.')
@@ -61,7 +65,12 @@ class Encoder:
 
 class Index:
     def __init__(self,app):
-        self.app=app;self.encoder=Encoder();self.error='';self.busy=None;self.progress=0
+        self.app=app
+        path=str(Path(os.environ.get('SEMESTERCLEAN_MODEL_DIR',MODEL_DIR)).resolve())
+        with _encoder_guard:
+            if path not in _encoders:_encoders[path]=Encoder()
+            self.encoder=_encoders[path]
+        self.error='';self.busy=None;self.progress=0
         with connect(app) as db:
             db.executescript('''
             CREATE TABLE IF NOT EXISTS semantic_docs(doc_id TEXT PRIMARY KEY,hash TEXT,model_key TEXT,state TEXT,error TEXT);
@@ -92,7 +101,10 @@ class Index:
                 db.executemany('INSERT INTO semantic_chunks VALUES(?,?,?,?,?,?,?)',[(doc['id'],i,*part,encoded[i],MODEL_KEY) for i,part in enumerate(parts)])
                 db.execute("INSERT OR REPLACE INTO semantic_docs VALUES(?,?,?,'ready','')",(doc['id'],key,MODEL_KEY))
         except Exception as exc:
-            with connect(self.app) as db:db.execute("INSERT OR REPLACE INTO semantic_docs VALUES(?,?,?,'failed',?)",(doc['id'],key,MODEL_KEY,str(exc)[:300]))
+            with connect(self.app) as db:
+                current=db.execute('SELECT filename,content FROM documents WHERE id=?',(doc['id'],)).fetchone()
+                if current and digest(current['filename'],current['content'])==key:
+                    db.execute("INSERT OR REPLACE INTO semantic_docs VALUES(?,?,?,'failed',?)",(doc['id'],key,MODEL_KEY,str(exc)[:300]))
             self.error='일부 문서 색인 실패. 상태를 확인하고 다시 색인하세요.'
         finally:self.busy=None
         return True
@@ -116,8 +128,17 @@ class Index:
         with connect(self.app) as db:
             cursor=db.execute("SELECT c.*,d.filename,d.type,d.source,d.source_path,d.source_url,d.stored_name,d.category,d.status,d.created FROM semantic_chunks c JOIN documents d ON d.id=c.doc_id JOIN semantic_docs s ON s.doc_id=c.doc_id WHERE d.status='ready' AND c.model_key=? AND s.model_key=? AND s.state='ready' AND (?='' OR d.type=?) AND (?='' OR COALESCE(NULLIF(d.category,''),'미분류')=?)",(MODEL_KEY,MODEL_KEY,kind,kind,category,category))
             while rows:=cursor.fetchmany(256):
-                arrays=[np.frombuffer(r['vector'],dtype=np.float32) for r in rows]
-                if any(v.shape!=(384,) for v in arrays):raise RuntimeError('색인 벡터 차원이 다릅니다.')
+                arrays=[]
+                for row in rows:
+                    try:
+                        v=np.frombuffer(row['vector'],dtype=np.float32)
+                        if v.shape!=(384,) or not np.isfinite(v).all():raise ValueError('vector')
+                        arrays.append(v)
+                    except ValueError:
+                        db.execute("UPDATE semantic_docs SET state='failed',error='색인 벡터 형식/차원 오류. 실패 재시도를 실행하세요.' WHERE doc_id=?",(row['doc_id'],))
+                        # Persist the failure before raising through the transaction context.
+                        db.commit()
+                        raise RuntimeError('색인 벡터 형식/차원 오류')
                 scores=np.stack(arrays)@vector
                 for row,score in zip(rows,scores):
                     d=dict(row);ident=d.pop('doc_id');d.pop('vector');d.update(id=ident,semantic_score=float(score),excerpt=d['text'],original_url=f'/api/documents/{ident}/original')

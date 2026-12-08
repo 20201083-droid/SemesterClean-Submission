@@ -68,7 +68,7 @@ def create_app(data_dir=None):
     def health():
         with connect(app) as db:
             count = db.execute("SELECT count(*) FROM documents").fetchone()[0]
-        return {"status": "ok", "documents": count, "search": "SQLite FTS5 body keyword"}
+        return {"status": "ok", "documents": count, "search": "SQLite FTS5 + local E5 hybrid"}
 
     from .documents import router
     from .schema import migrate
