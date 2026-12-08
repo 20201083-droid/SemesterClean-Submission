@@ -185,6 +185,10 @@ test("긴 한글 자료의 카드·목록·날짜·활성 검색 버튼 대비�
     await page.goto("/#library");
     await page.locator("#real-search input").fill(String(stamp));
     await page.locator("#real-search button").click();
+    await expect(page.locator(".result-heading h2")).toHaveText(
+      "검색 결과 1개",
+    );
+    await page.waitForLoadState("networkidle");
     for (const [width, height] of [
       [1440, 900],
       [1280, 720],
@@ -193,7 +197,13 @@ test("긴 한글 자료의 카드·목록·날짜·활성 검색 버튼 대비�
       await page.setViewportSize({ width, height });
       for (const mode of ["list", "grid"]) {
         const target = page.locator(`[data-view="${mode}"]`);
-        if (await target.count()) await target.click();
+        if (await target.count()) {
+          await target.click();
+          await expect(
+            page.locator(`[data-view="${mode === "list" ? "grid" : "list"}"]`),
+          ).toBeVisible();
+          await page.waitForLoadState("networkidle");
+        }
         await expect(
           page.locator(".card-title").filter({ hasText: filename }),
         ).toHaveAttribute("title", filename);

@@ -753,3 +753,22 @@ summary:focus-visible {
     margin-top: 12px;
   }
 }
+
+.search-match {
+  display: block;
+  color: #625084;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+.search-doc-list .card-main p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+.search-doc-list .card-main {
+  align-items: flex-start;
+}

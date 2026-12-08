@@ -121,7 +121,7 @@ function searchForm() {
   return `<form class="search-form large" id="real-search"><input name="q" aria-label="자료 찾기" maxlength="300" placeholder="파일명이나 기억나는 내용을 자연스럽게 입력하세요" value="${esc(query)}"><button class="primary" type="submit">검색</button></form>`;
 }
 const fileCard = (d) =>
-  `<article class="doc-card">${menu(d)}<a class="card-main" href="#detail/${d.id}"><span class="file-icon">${icon("file-text")}<small>${esc(d.type)}</small></span><div class="card-copy"><div class="card-title" title="${esc(d.filename)}">${esc(d.filename)}</div><p>${esc(d.excerpt || d.error || "본문이 없습니다.")}</p></div></a><div class="card-tags"><span class="tag">${esc(d.category || "미분류")}</span>${JSON.parse(
+  `<article class="doc-card">${menu(d)}<a class="card-main" href="#detail/${d.id}"><span class="file-icon">${icon("file-text")}<small>${esc(d.type)}</small></span><div class="card-copy"><div class="card-title" title="${esc(d.filename)}">${esc(d.filename)}</div><p>${esc(d.excerpt || d.error || "본문이 없습니다.")}</p>${query && d.reasons?.length ? `<small class="search-match">${esc(d.reasons.join(" · "))}</small>` : ""}</div></a><div class="card-tags"><span class="tag">${esc(d.category || "미분류")}</span>${JSON.parse(
     d.tags || "[]",
   )
     .slice(0, 3)
@@ -250,6 +250,7 @@ app.addEventListener("submit", (e) => {
   e.preventDefault();
   if (e.target.id === "real-search") {
     query = new FormData(e.target).get("q").trim();
+    sort = query ? "relevance" : "new";
     offset = 0;
     remember();
     if (location.hash === "#library") render();
@@ -372,6 +373,7 @@ app.addEventListener("click", async (e) => {
   }
   if (e.target.closest("[data-clear-filters]")) {
     query = "";
+    sort = "new";
     category = "";
     kind = "";
     offset = 0;

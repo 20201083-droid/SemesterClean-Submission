@@ -41,7 +41,13 @@ test("실제 의미 검색과 RAG 발췌 동의·설정 필요·출처 복귀", 
       .getByRole("textbox", { name: "자료 찾기" })
       .fill("DB 접근 권한을 과하게 줬을 때 위험성");
     await page.getByRole("button", { name: "검색", exact: true }).click();
+    await expect(page.locator("#real-sort")).toHaveValue("relevance");
     await expect(page.locator(".doc-card").first()).toContainText("보안");
+    await page.locator('[data-view="list"]').click();
+    await expect(
+      page.locator(".search-doc-list .card-copy p").first(),
+    ).toBeVisible();
+    await expect(page.locator(".search-match").first()).toContainText("의미");
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.screenshot({
       path: "qa/screenshots/semantic-search-1440.png",
