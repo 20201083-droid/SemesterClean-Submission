@@ -1,3 +1,5 @@
+import { editor, loadCategories, installCategories } from "./category-ui.js";
+import { readSession, writeSession, localDate } from "./service-state.js";
 import { screen as searchScreen, installSearch } from "./search-rag.js";
 import {
   controls,
@@ -42,10 +44,7 @@ const esc = (v) =>
   );
 const icon = (n) => `<i data-lucide="${n}" aria-hidden="true"></i>`;
 const menus = [
-  ["home", "home", "홈"],
   ["library", "library", "자료 보관함"],
-  ["relations", "network", "관련 자료 탐색"],
-  ["search", "search", "자연어 검색"],
   ["folders", "folder-sync", "연결된 폴더"],
 ];
 let saved = {};
@@ -54,16 +53,22 @@ try {
 } catch {}
 let query = saved.query || "",
   kind = saved.kind || "",
-  offset = 0,
+  offset = saved.offset || 0,
   generation = 0,
   jobs = [],
   uploading = false;
 let pending = [];
 let cancelQueued = false;
 let category = saved.category || "",
-  sort = saved.sort || "relevance",
+  sort = saved.sort || "new",
   view = saved.view || "grid";
-const drafts = new Map();
+const drafts = new Map(Object.entries(readSession("semesterclean.drafts", {})));
+let noteDraft = readSession("semesterclean.create-note", {
+  title: "",
+  body: "",
+});
+const positions = new Map();
+const trail = readSession("semesterclean.trail", []);
 const status = {
   ready: "본문 추출 완료",
   no_text: "본문 없음 · OCR 미지원",
@@ -80,6 +85,7 @@ function remember() {
       category,
       sort,
       view,
+      offset,
       returnRoute: saved.returnRoute,
     }),
   );
@@ -113,24 +119,52 @@ function searchForm() {
   return `<form class="search-form large" id="real-search"><input name="q" aria-label="자료 찾기" maxlength="300" placeholder="파일명이나 기억나는 내용을 자연스럽게 입력하세요" value="${esc(query)}"><button class="primary" type="submit">검색</button></form>`;
 }
 const fileCard = (d) =>
-  `<article class="doc-card">${menu(d)}<a class="card-main" href="#detail/${d.id}"><span class="file-icon">${icon("file-text")}<small>${esc(d.type)}</small></span><div class="card-title" title="${esc(d.filename)}">${esc(d.filename)}</div><p>${esc(d.excerpt || d.error || "본문이 없습니다.")}</p></a><p class="source-info">${esc(d.source === "linked" ? "연결 폴더 · " + d.source_path : d.source === "url" ? "URL · " + (d.source_url || "본문 스냅샷") : "업로드 사본 · 앱 보관소 / originals / " + d.stored_name)}</p><div class="card-foot"><span>${esc(status[d.status])}</span><span>${esc(d.created.slice(0, 10))}</span></div></article>`;
+  `<article class="doc-card">${menu(d)}<a class="card-main" href="#detail/${d.id}"><span class="file-icon">${icon("file-text")}<small>${esc(d.type)}</small></span><div class="card-copy"><div class="card-title" title="${esc(d.filename)}">${esc(d.filename)}</div><p>${esc(d.excerpt || d.error || "본문이 없습니다.")}</p></div></a><div class="card-tags"><span class="tag">${esc(d.category || "미분류")}</span>${JSON.parse(
+    d.tags || "[]",
+  )
+    .slice(0, 3)
+    .map((t) => `<span class="tag">#${esc(t)}</span>`)
+    .join(
+      "",
+    )}</div><p class="source-info" title="${esc(d.source === "linked" ? d.source_path : d.source_url || "로컬 보관소에 원본 사본 저장")}">${d.source === "linked" ? "연결 폴더 · 원본 참조" : d.source === "url" ? "웹페이지 스냅샷" : "직접 등록 · 사본 보관"}</p><div class="card-foot"><span>${esc(status[d.status])}</span><time datetime="${esc(d.created)}" title="${esc(localDate(d.created, true))}">${esc(localDate(d.created))}</time></div></article>`;
 function shell(page, body) {
-  app.innerHTML = `<aside class="sidebar"><a class="brand" href="#home"><span class="brand-mark">${icon("layers-2")}</span><span>SemesterClean<small>나의 자료, 하나의 공간</small></span></a><a class="primary add-main" href="#add">${icon("plus")} 자료 추가</a><div class="nav-label">워크스페이스</div><nav>${menus.map(([id, i, t]) => `<a href="#${id}" class="${id === page ? "active" : ""}">${icon(i)}${t}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="local-card">로컬 실제 파일 서비스</div><a class="settings-link" href="#settings">${icon("settings-2")} 설정 · 실행 안내</a></div></aside><div class="workspace"><header class="topbar"><span>워크스페이스 / ${esc(menus.find((m) => m[0] === page)?.[2] || { detail: "문서 상세", add: "자료 추가", settings: "설정" }[page] || "홈")}</span><span class="tag">LOCAL MVP · 실제 저장</span></header><main id="main">${body}</main><footer>SemesterClean · AI는 문서별 동의 후에만 전송 · 로컬 의미 검색 · RAG는 별도 전송 동의 필요</footer></div>`;
+  app.innerHTML = `<aside class="sidebar"><a class="brand" href="#library"><span class="brand-mark">${icon("layers-2")}</span><span>SemesterClean<small>나의 자료, 하나의 공간</small></span></a><a class="primary add-main" href="#add">${icon("plus")} 자료 추가</a><div class="nav-label">워크스페이스</div><nav>${menus.map(([id, i, t]) => `<a href="#${id}" class="${id === page ? "active" : ""}">${icon(i)}${t}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="local-card">로컬 실제 파일 서비스</div><a class="settings-link" href="#settings">${icon("settings-2")} 설정 · 실행 안내</a></div></aside><div class="workspace"><header class="topbar"><span>워크스페이스 / ${esc(menus.find((m) => m[0] === page)?.[2] || { detail: "문서 상세", add: "자료 추가", settings: "설정" }[page] || "홈")}</span><span class="tag">LOCAL MVP · 실제 저장</span></header><main id="main">${body}</main><footer>SemesterClean · AI는 문서별 동의 후에만 전송 · 로컬 의미 검색 · RAG는 별도 전송 동의 필요</footer></div>`;
   // A pending request may have built its HTML before the latest keystroke.
   const searchInput = app.querySelector("#real-search input");
   if (searchInput) searchInput.value = query;
   createIcons({ icons });
+  const noteForm = app.querySelector("#real-create-note");
+  if (noteForm) {
+    noteForm.elements.title.value = noteDraft.title;
+    noteForm.elements.body.value = noteDraft.body;
+  }
+  const note = app.querySelector("#real-note");
+  if (note && drafts.has(location.hash.split("/")[1]))
+    note.value = drafts.get(location.hash.split("/")[1]);
 }
 async function render() {
   const ticket = ++generation;
-  const route = location.hash.slice(1) || "home",
-    [page, id] = route.split("/");
+  let route = location.hash.slice(1) || "library";
+  if (["home", "search", "relations"].includes(route)) {
+    route = "library";
+    history.replaceState(history.state, "", "#library");
+  }
+  const [page, id] = route.split("/");
   try {
     let body = "";
+    await loadCategories(api);
     if (page === "detail") {
       const d = await api("/documents/" + encodeURIComponent(id));
-      body = `<a class="back-button" href="#${saved.returnRoute || saved.returnPage || "library"}">← 목록으로 돌아가기</a><div class="detail-heading"><h1>${esc(d.filename)}</h1><a class="primary" href="${d.original_url}" target="_blank" rel="noopener">원본 열기 / 다운로드</a></div><div class="notice">${esc(status[d.status])}${d.error ? " · " + esc(d.error) : ""}</div><div class="detail-grid"><div><section class="panel"><h2>실제 추출 본문</h2><p class="muted">생성형 AI 요약이 아닙니다.</p><pre class="real-paper">${esc(d.content || "확보된 본문이 없습니다.")}</pre></section></div><aside><section class="panel meta"><h2>자료 정보</h2><label>형식</label><p>${esc(d.type)}</p><label>출처</label><p>${d.source === "linked" ? "연결 폴더 · 원본 위치 참조" : d.source === "url" ? "URL · 수집 시점 본문 스냅샷" : "직접 업로드 · 원본 사본 보관"}</p><label>로컬 저장 위치</label><p class="path">${esc(d.source === "linked" ? d.source_path : "local-data / originals / " + d.stored_name)}</p>${d.source_url ? `<label>원래 웹페이지</label><a href="${esc(d.source_url)}" target="_blank" rel="noopener noreferrer">웹 원문 열기 ↗</a>` : ""}<label>업로드 시각</label><p>${esc(d.created)}</p><label>SHA-256</label><p class="path">${esc(d.sha256)}</p></section><section class="panel notes"><h2>내 메모</h2><textarea id="real-note" rows="6" aria-label="문서 메모">${esc(drafts.get(id) ?? d.note)}</textarea><button class="primary" data-save-note="${id}">메모 저장</button><p class="muted">저장 버튼을 누르면 SQLite에 보관됩니다.</p></section>${await extras(d, { api, esc })}</aside></div>`;
-    } else if (page === "search") {
+      const returnRoute = trail.at(-1)?.route || saved.returnRoute || "library";
+      const backLabel = returnRoute.startsWith("relations/")
+        ? "관련 자료로 돌아가기"
+        : returnRoute.startsWith("detail/")
+          ? "이전 문서로 돌아가기"
+          : returnRoute === "add"
+            ? "자료 추가로 돌아가기"
+            : "보관함으로 돌아가기";
+      body = `<a class="back-button" data-context-back href="#${esc(returnRoute)}">← ${backLabel}</a><div class="detail-heading"><div><span class="tag">${esc(d.type)}</span><h1 title="${esc(d.filename)}">${esc(d.filename)}</h1></div><div class="actions"><a href="#relations/${d.id}" class="primary">관련 자료 보기</a><a class="button" href="${d.original_url}" target="_blank" rel="noopener">원본 열기 / 다운로드</a>${menu(d)}</div></div>${editor(d, esc)}<div class="detail-status">${esc(status[d.status])}${d.error ? " · " + esc(d.error) : ""}</div><div class="document-layout"><div class="document-body">${await extras(d, { api, esc })}<section class="panel"><h2>실제 추출 본문</h2><pre class="real-paper">${esc(d.content || "확보된 본문이 없습니다.")}</pre></section><details class="panel meta"><summary>자료 정보 · 저장 위치</summary><p>${d.source === "linked" ? "연결 폴더 · 원본 위치 참조" : d.source === "url" ? "URL · 수집 시점 본문 스냅샷" : "직접 업로드 · 원본 사본 보관"}</p><p class="path">${esc(d.source === "linked" ? d.source_path : "local-data / originals / " + d.stored_name)}</p>${d.source_url ? `<a href="${esc(d.source_url)}" target="_blank" rel="noopener noreferrer">웹 원문 열기 ↗</a>` : ""}<p>등록: ${esc(localDate(d.created, true))} (한국 시간)</p><small class="path">SHA-256 ${esc(d.sha256)}</small></details></div><aside><section class="panel notes"><h2>내 메모</h2><textarea id="real-note" rows="7" aria-label="문서 메모">${esc(drafts.get(id) ?? d.note)}</textarea><button class="primary" data-save-note="${id}">메모 저장</button><p class="muted">저장하면 SQLite에 보관합니다. 미저장 초안은 이 탭에서 30분 동안 임시 보존합니다.</p><button data-clear-draft="${id}">초안 지우기</button></section></aside></div>`;
+    } else if (["home", "library", "search"].includes(page)) {
       body = await searchScreen({
         api,
         esc,
@@ -144,27 +178,20 @@ async function render() {
         controls,
         fileCard,
       });
-    } else if (["home", "library"].includes(page)) {
-      const params = new URLSearchParams({
-        q: page === "home" ? "" : query,
-        kind,
-        category,
-        sort,
-        offset: String(page === "home" ? 0 : offset),
-        limit: page === "home" ? "8" : "24",
-      });
-      const result = await api("/documents?" + params);
-      body = `<div class="page-heading"><div><h1>${page === "home" ? "나의 자료, 한곳에서." : page === "search" ? "본문 키워드 검색" : "자료 보관함"}</h1><p>실제 등록한 파일만 표시합니다.</p></div></div>${searchForm()}<div class="notice">PDF · DOCX · TXT · MD · PPTX · XLSX · 이미지 지원. 본문 키워드 검색입니다. AI는 설정과 문서별 전송 동의가 필요합니다. 자연어 검색에서 로컬 의미 검색을 제공합니다. OCR은 미구현입니다.</div><div class="filter-bar"><label>파일 형식 <select id="real-kind"><option value="">전체</option>${["PDF", "DOCX", "TXT", "MD", "PPTX", "XLSX", "PNG", "JPG", "URL"].map((k) => `<option ${kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></label>${controls({ category, sort, view, esc })}</div><div class="section-title"><h2>${page === "home" ? "최근 자료" : "검색 대상"} ${result.total}개</h2><span>업로드 사본과 연결 원본을 함께 표시합니다.</span></div>${result.items.length ? `<div class="${view === "list" ? "doc-list" : "cards"}">${result.items.map(fileCard).join("")}</div>` : '<div class="empty"><h2>표시할 자료가 없습니다.</h2><p>파일을 등록하거나 검색어와 필터를 변경하세요.</p></div>'}${page !== "home" ? `<div class="actions"><button data-page="${Math.max(0, offset - 24)}" ${offset === 0 ? "disabled" : ""}>이전</button><span>${offset + 1}–${offset + result.items.length} / ${result.total}</span><button data-page="${offset + 24}" ${offset + 24 >= result.total ? "disabled" : ""}>다음</button></div>` : ""}`;
-      if (page === "home") {
-        const info = await api("/overview");
-        body += `<section class="panel"><h2>최근 확인한 문서</h2>${info.recent.map((d) => `<p><a href="#detail/${d.id}">${esc(d.filename)}</a></p>`).join("") || "<p>아직 확인한 문서가 없습니다.</p>"}<h2>연결된 폴더 ${info.folders.length}개</h2>${info.folders.map((f) => `<p>${esc(f.path)} · ${esc(f.status)}</p>`).join("")}<a href="#folders">폴더 관리</a><p>AI 미요청(동의 전) ${info.ai_states.not_requested || 0} · AI 실패 ${info.ai_states.failed || 0} · AI 설정 필요 ${info.ai_states.configuration_required || 0} · 추출 실패 ${info.states.failed || 0} · 본문 없음 ${info.states.no_text || 0} · 원본 미확인 ${info.states.missing || 0}</p></section>`;
-      }
     } else if (page === "add") {
       body = `<h1>자료 추가</h1><p>원본은 수정하지 않고 로컬 보관소에 사본을 저장합니다.</p><section class="panel"><div class="dropzone" id="real-drop" tabindex="0" role="button" aria-label="파일 드롭 영역"><h2>파일을 여기에 놓아주세요</h2><p>PDF · DOCX · TXT · MD · PPTX · XLSX · PNG · JPG / 최대 50MB</p><label class="primary file-label">파일 선택<input type="file" id="real-files" multiple accept=".pdf,.docx,.txt,.md,.pptx,.xlsx,.png,.jpg,.jpeg"></label></div><div class="selected-files">${pending.map((file, i) => `<p>${esc(file.name)} <button data-pending-remove="${i}">선택 취소</button></p>`).join("")}${pending.length ? `<button data-pending-clear>전체 선택 취소</button><button class="primary" data-upload-start ${uploading ? "disabled" : ""}>선택한 ${pending.length}개 업로드</button>` : ""}</div><div class="notice">동일 바이트의 파일은 SHA-256으로 중복 감지합니다. OCR은 미구현입니다. AI는 설정 및 문서별 동의 후 상세에서 실행합니다.</div></section><section class="panel"><h2>직접 메모 남기기</h2><form id="real-create-note"><label>제목<input name="title" required maxlength="150"></label><label>내용<textarea name="body" required rows="4"></textarea></label><button class="primary" ${uploading ? "disabled" : ""}>MD 문서로 저장</button></form></section><section class="panel"><h2>URL 자료 수집</h2><p>공개 웹 페이지의 텍스트를 가져와 로컬 스냅샷으로 저장합니다. 인증 페이지·내부 주소·자바스크립트 전용 페이지는 지원하지 않습니다.</p><form id="url-create"><input type="url" name="url" required placeholder="https://example.com/article" aria-label="수집할 공개 URL"><button class="primary">페이지 본문 수집</button></form></section><section class="panel queue"><h2>처리 현황</h2>${uploading ? `<p>현재 서버 처리 건은 중단할 수 없습니다. 남은 파일은 전송 전에 취소할 수 있습니다.</p><button data-upload-stop ${cancelQueued ? "disabled" : ""}>현재 처리 후 남은 업로드 취소</button>` : ""}${jobs.map((j) => `<div class="job"><span><strong>${esc(j.name)}</strong><small>${esc(j.message)}</small></span>${j.id ? `<a href="#detail/${j.id}">문서 확인 ↗</a><button data-remove-doc="${j.id}">보관함에서 제거</button>` : ""}</div>`).join("") || "<p>파일을 추가하면 실제 처리 결과가 표시됩니다.</p>"}</section>`;
     } else {
       body = await pageFeatures(page, id, { api, esc });
     }
-    if (ticket === generation) shell(page, body);
+    if (page === "relations")
+      body =
+        `<a class="back-button" data-context-back href="#${esc(trail.at(-1)?.route || "detail/" + id)}">← 이전 위치로 돌아가기</a>` +
+        body;
+    if (ticket === generation) {
+      shell(page, body);
+      const y = positions.get(route);
+      if (y !== undefined) requestAnimationFrame(() => scrollTo(0, y));
+    }
   } catch (e) {
     if (ticket === generation)
       shell(
@@ -218,8 +245,8 @@ app.addEventListener("submit", (e) => {
     query = new FormData(e.target).get("q").trim();
     offset = 0;
     remember();
-    if (location.hash === "#search") render();
-    else location.hash = "search";
+    if (location.hash === "#library") render();
+    else location.hash = "library";
   }
   if (e.target.id === "real-create-note") {
     const f = new FormData(e.target);
@@ -261,8 +288,15 @@ app.addEventListener("input", (e) => {
     query = e.target.value;
     remember();
   }
-  if (e.target.id === "real-note")
+  if (e.target.id === "real-note") {
     drafts.set(location.hash.split("/")[1], e.target.value);
+    writeSession("semesterclean.drafts", Object.fromEntries(drafts));
+  }
+  if (e.target.closest("#real-create-note")) {
+    const f = e.target.closest("form");
+    noteDraft = { title: f.elements.title.value, body: f.elements.body.value };
+    writeSession("semesterclean.create-note", noteDraft);
+  }
 });
 app.addEventListener("click", async (e) => {
   const save = e.target.closest("[data-save-note]");
@@ -277,6 +311,7 @@ app.addEventListener("click", async (e) => {
         }),
       });
       drafts.delete(save.dataset.saveNote);
+      writeSession("semesterclean.drafts", Object.fromEntries(drafts));
       toast("메모를 SQLite에 저장했습니다.");
     } catch (error) {
       toast("저장 실패 · " + error.message);
@@ -311,14 +346,41 @@ app.addEventListener("click", async (e) => {
   const pg = e.target.closest("[data-page]");
   if (pg) {
     offset = Number(pg.dataset.page);
+    remember();
     render();
   }
   if (e.target.closest("[data-retry]")) render();
-  const link = e.target.closest('a[href^="#detail/"]');
-  if (link) {
-    saved.returnRoute = location.hash.slice(1) || "home";
+  const clear = e.target.closest("[data-clear-draft]");
+  if (clear) {
+    drafts.delete(clear.dataset.clearDraft);
+    writeSession("semesterclean.drafts", Object.fromEntries(drafts));
+    render();
+  }
+  if (e.target.closest("[data-clear-filters]")) {
+    query = "";
+    category = "";
+    kind = "";
+    offset = 0;
     remember();
-    saved.returnPage = (location.hash.slice(1) || "home").split("/")[0];
+    render();
+  }
+  const back = e.target.closest("[data-context-back]");
+  const link = e.target.closest('a[href^="#detail/"],a[href^="#relations/"]');
+  if (back) {
+    const previous = trail.pop();
+    if (previous) {
+      e.preventDefault();
+      positions.set(previous.route, previous.y);
+      location.hash = previous.route;
+    }
+    writeSession("semesterclean.trail", trail);
+  } else if (link) {
+    const route = location.hash.slice(1) || "library";
+    trail.push({ route, y: scrollY });
+    if (trail.length > 30) trail.shift();
+    writeSession("semesterclean.trail", trail);
+    saved.returnRoute = route;
+    remember();
   }
 });
 app.addEventListener("dragover", (e) => {
@@ -351,5 +413,15 @@ install(app, {
   },
 });
 installSearch(app, { api, render, toast, scope: () => ({ kind, category }) });
+installCategories(app, {
+  api,
+  esc,
+  render,
+  toast,
+  categoryChanged: (oldName, newName) => {
+    if (category === oldName) category = newName;
+    remember();
+  },
+});
 addEventListener("hashchange", render);
 render();
