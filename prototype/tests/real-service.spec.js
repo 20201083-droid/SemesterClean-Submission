@@ -50,7 +50,7 @@ test("실제 TXT 등록·본문 검색·원본 바이트·메모·새로고침",
     await expect(page.locator("#real-note")).toHaveValue(
       "브라우저메모" + marker,
     );
-    await page.locator('nav a[href="#search"]').click();
+    await page.locator('nav a[href="#library"]').click();
     await page.getByRole("textbox", { name: "자료 찾기" }).fill(marker);
     await page.getByRole("button", { name: "검색", exact: true }).click();
     await expect(page.locator(".doc-card").first()).toContainText(marker);
@@ -59,12 +59,12 @@ test("실제 TXT 등록·본문 검색·원본 바이트·메모·새로고침",
       fullPage: true,
     });
     await page.locator(".card-main").first().click();
-    await page.getByRole("link", { name: "목록으로 돌아가기" }).click();
+    await page.getByRole("link", { name: "보관함으로 돌아가기" }).click();
     await expect(page.getByRole("textbox", { name: "자료 찾기" })).toHaveValue(
       marker,
     );
     await page.goto("/#relations");
-    await expect(page.locator("main")).toContainText("기준 문서를 선택하세요");
+    await expect(page.locator("main")).toContainText("자료 보관함");
     for (const viewport of [
       { width: 1440, height: 900 },
       { width: 1280, height: 720 },

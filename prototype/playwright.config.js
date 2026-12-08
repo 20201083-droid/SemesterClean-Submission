@@ -24,7 +24,7 @@ export default defineConfig({
       cwd: root,
       env: {
         SEMESTERCLEAN_DATA_DIR:
-          root + "/prototype/qa-output/real-service-test-data",
+          root + "/prototype/qa-output/real-service-test-" + Date.now(),
         SEMESTERCLEAN_SCAN_INTERVAL: "0.2",
         GROQ_API_KEY: "",
         OPENAI_API_KEY: "",

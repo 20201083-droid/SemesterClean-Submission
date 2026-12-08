@@ -91,14 +91,18 @@ test("선택 취소·실제 관련 자료 이동·근거·메뉴 제거·원본 
     await expect(page.locator("main")).toContainText("본문 문자열 유사도");
     await page.getByRole("link", { name: b, exact: true }).click();
     await expect(page.locator("h1")).toHaveText(b);
-    await page.getByRole("link", { name: "목록으로 돌아가기" }).click();
+    await page.getByRole("link", { name: "관련 자료로 돌아가기" }).click();
     await expect(page.locator("h1")).toHaveText("관련 자료 탐색");
     await page.locator('nav a[href="#library"]').click();
     const card = page.locator(".doc-card").filter({ hasText: a });
     await card.locator("summary").click();
     await expect(page).toHaveURL(/#library$/);
-    page.once("dialog", (d) => d.accept());
     await card.getByRole("button", { name: "보관함에서 제거" }).click();
+    await expect(page.getByRole("dialog")).toContainText(a);
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "보관함에서 제거", exact: true })
+      .click();
     await expect(card).toHaveCount(0);
     expect(
       (

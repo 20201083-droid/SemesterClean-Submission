@@ -16,19 +16,22 @@ test("화면 전환 응답 대기 중 입력한 검색어를 보존한다", asyn
   try {
     await page.goto("/#library");
     await expect(page.locator("h1")).toHaveText("자료 보관함");
-    await page.route("**/api/search?**", async (route) => {
-      if (new URL(route.request().url()).searchParams.get("q") === "") {
+    await expect(page.locator("#real-search input")).toBeVisible();
+    await page.route(
+      "**/api/overview",
+      async (route) => {
         await new Promise((resolve) => {
           release = resolve;
         });
-      }
-      await route.continue();
-    });
-    await page.locator('nav a[href="#search"]').click();
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await page.locator("[data-view]").click();
     await expect.poll(() => Boolean(release)).toBe(true);
     await page.locator("#real-search input").fill(marker);
     release();
-    await expect(page.locator("h1")).toHaveText("자연어 자료 검색");
+    await expect(page.locator("h1")).toHaveText("자료 보관함");
     await expect(page.locator("#real-search input")).toHaveValue(marker);
     await page.locator("#real-search button").click();
     await expect(page.locator(".doc-card").first()).toContainText(

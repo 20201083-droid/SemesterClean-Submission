@@ -48,12 +48,12 @@ test("실제 의미 검색과 RAG 발췌 동의·설정 필요·출처 복귀", 
       fullPage: true,
     });
     await page
-      .getByRole("button", { name: "AI에게 질문하기", exact: true })
+      .getByRole("tab", { name: "내 자료에 질문", exact: true })
       .click();
     await page
       .locator("#rag-question")
       .fill("데이터베이스에 권한을 너무 많이 주면 어떤 문제가 생기나요?");
-    await page.locator("#rag-prepare button").click();
+    await page.locator("#rag-prepare button.primary").click();
     await expect(page.locator("#rag-preview")).toContainText(
       "전송할 자료와 범위 확인",
     );
@@ -74,12 +74,12 @@ test("실제 의미 검색과 RAG 발췌 동의·설정 필요·출처 복귀", 
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-      await expect(page.locator("#rag-prepare button")).toBeVisible();
+      await expect(page.locator("#rag-prepare button.primary")).toBeVisible();
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.locator("#rag-preview a").first().click();
     await expect(page.locator(".real-paper")).toBeVisible();
-    await page.getByRole("link", { name: "목록으로 돌아가기" }).click();
+    await page.getByRole("link", { name: "보관함으로 돌아가기" }).click();
     await expect(page.locator("#rag-question")).toHaveValue(
       "데이터베이스에 권한을 너무 많이 주면 어떤 문제가 생기나요?",
     );
