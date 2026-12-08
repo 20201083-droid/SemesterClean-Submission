@@ -116,6 +116,9 @@ const fileCard = (d) =>
   `<article class="doc-card">${menu(d)}<a class="card-main" href="#detail/${d.id}"><span class="file-icon">${icon("file-text")}<small>${esc(d.type)}</small></span><div class="card-title" title="${esc(d.filename)}">${esc(d.filename)}</div><p>${esc(d.excerpt || d.error || "본문이 없습니다.")}</p></a><p class="source-info">${esc(d.source === "linked" ? "연결 폴더 · " + d.source_path : d.source === "url" ? "URL · " + (d.source_url || "본문 스냅샷") : "업로드 사본 · 앱 보관소 / originals / " + d.stored_name)}</p><div class="card-foot"><span>${esc(status[d.status])}</span><span>${esc(d.created.slice(0, 10))}</span></div></article>`;
 function shell(page, body) {
   app.innerHTML = `<aside class="sidebar"><a class="brand" href="#home"><span class="brand-mark">${icon("layers-2")}</span><span>SemesterClean<small>나의 자료, 하나의 공간</small></span></a><a class="primary add-main" href="#add">${icon("plus")} 자료 추가</a><div class="nav-label">워크스페이스</div><nav>${menus.map(([id, i, t]) => `<a href="#${id}" class="${id === page ? "active" : ""}">${icon(i)}${t}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="local-card">로컬 실제 파일 서비스</div><a class="settings-link" href="#settings">${icon("settings-2")} 설정 · 실행 안내</a></div></aside><div class="workspace"><header class="topbar"><span>워크스페이스 / ${esc(menus.find((m) => m[0] === page)?.[2] || { detail: "문서 상세", add: "자료 추가", settings: "설정" }[page] || "홈")}</span><span class="tag">LOCAL MVP · 실제 저장</span></header><main id="main">${body}</main><footer>SemesterClean · AI는 문서별 동의 후에만 전송 · 로컬 의미 검색 · RAG는 별도 전송 동의 필요</footer></div>`;
+  // A pending request may have built its HTML before the latest keystroke.
+  const searchInput = app.querySelector("#real-search input");
+  if (searchInput) searchInput.value = query;
   createIcons({ icons });
 }
 async function render() {
@@ -254,6 +257,10 @@ app.addEventListener("change", (e) => {
   }
 });
 app.addEventListener("input", (e) => {
+  if (e.target.matches("#real-search input")) {
+    query = e.target.value;
+    remember();
+  }
   if (e.target.id === "real-note")
     drafts.set(location.hash.split("/")[1], e.target.value);
 });
