@@ -26,6 +26,13 @@ def test_process_restart_preserves_all_real_formats(tmp_path):
             time.sleep(.1)
         raise AssertionError('폴더 자동 색인 확인 실패')
 
+    def indexed(count):
+        for _ in range(200):
+            state=httpx.get(url+'/api/semantic/status').json()
+            if state['indexed']==count:return
+            time.sleep(.1)
+        raise AssertionError(state)
+
     def start():
         process = subprocess.Popen([sys.executable, "-m", "uvicorn", "backend.app:create_app", "--factory", "--host", "127.0.0.1", "--port", str(port)], cwd=Path(__file__).resolve().parents[2], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(100):
@@ -56,6 +63,9 @@ def test_process_restart_preserves_all_real_formats(tmp_path):
         until('폴더연결재시작검증',1);until('제외재시작고유문장',1)
         excluded=httpx.get(url+'/api/documents',params={'q':'제외재시작고유문장'}).json()['items'][0]
         assert httpx.delete(url+'/api/documents/'+excluded['id']+'?confirm=true').status_code==200
+        indexed(5)
+        before=httpx.get(url+'/api/search',params={'q':'기밀성'}).json()
+        assert all(ident in {d['id'] for d in before['items']} for ident,_ in ids)
     finally:
         process.terminate()
         process.wait(timeout=10)
@@ -63,6 +73,10 @@ def test_process_restart_preserves_all_real_formats(tmp_path):
     try:
         assert httpx.get(url + "/api/documents", params={"q": "기밀성"}).json()["total"] == 4
         assert httpx.get(url+'/api/folders').json()[0]['id']==folder['id']
+        indexed(5)
+        after=httpx.get(url+'/api/search',params={'q':'기밀성'}).json()
+        assert after['mode']=='hybrid'
+        assert {d['id'] for d in before['items']}=={d['id'] for d in after['items']}
         until('폴더연결재시작검증',1);until('제외재시작고유문장',0)
         (watched/'keep.txt').write_text('재실행뒤변경고유문장',encoding='utf-8')
         until('재실행뒤변경고유문장',1)

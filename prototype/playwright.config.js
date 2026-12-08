@@ -26,6 +26,8 @@ export default defineConfig({
         SEMESTERCLEAN_DATA_DIR:
           root + "/prototype/qa-output/real-service-test-data",
         SEMESTERCLEAN_SCAN_INTERVAL: "0.2",
+        GROQ_API_KEY: "",
+        OPENAI_API_KEY: "",
       },
       url: "http://127.0.0.1:8001/api/health",
       reuseExistingServer: false,
