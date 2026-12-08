@@ -21,9 +21,12 @@ def create_app(data_dir=None):
         stop = threading.Event()
         worker = threading.Thread(target=monitor, args=(app, stop), daemon=True)
         worker.start()
+        semantic_worker=threading.Thread(target=app.state.semantic.run,args=(stop,),daemon=True)
+        semantic_worker.start()
         yield
         stop.set()
         worker.join(timeout=10)
+        semantic_worker.join(timeout=10)
 
     app = FastAPI(title="SemesterClean Local Service", lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
@@ -70,6 +73,9 @@ def create_app(data_dir=None):
     from .documents import router
     from .schema import migrate
     migrate(app)
+    from .semantic import Index,router as semantic_router
+    app.state.semantic=Index(app)
+    app.include_router(semantic_router)
     app.include_router(router)
     from .folders import router as folders_router
     app.include_router(folders_router)
@@ -79,6 +85,10 @@ def create_app(data_dir=None):
     app.include_router(relations_router)
     from .web_capture import router as web_router
     app.include_router(web_router)
+    from .search import router as search_router
+    from .rag import router as rag_router
+    app.include_router(search_router)
+    app.include_router(rag_router)
     @app.get('/api/overview')
     def overview():
         with connect(app) as db:
