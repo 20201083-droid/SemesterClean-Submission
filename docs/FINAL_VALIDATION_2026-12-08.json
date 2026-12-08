@@ -1,0 +1,448 @@
+{
+  "project": "SemesterClean",
+  "date": "2026-12-08",
+  "scope": {
+    "original_service": "127.0.0.1:8000 / 5173: health, key/model/index status, real temporary upload/note/reload/original/search/delete UI smoke test; original 4 documents preserved",
+    "isolated_service": "127.0.0.1:8002 / 5176: identical service code, separate synthetic documents and database, real Groq calls, controlled restarts; QA servers stopped afterwards",
+    "mock_policy": "Positive AI/RAG results use real Groq. Controlled response injection is used only in existing negative contract tests and is explicitly separated."
+  },
+  "A_feature_results": [
+    {
+      "feature": "TXT 업로드·본문 추출",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "synthetic_files": 3,
+        "ui_file_selection_and_upload": true,
+        "content_verified": true,
+        "original_sha256_match": true,
+        "source": "backend/extraction.py"
+      }
+    },
+    {
+      "feature": "MD 업로드·본문 추출",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "synthetic_files": 1,
+        "ui_file_selection_and_upload": true,
+        "content_verified": true,
+        "original_sha256_match": true,
+        "source": "backend/extraction.py"
+      }
+    },
+    {
+      "feature": "PDF 업로드·본문 추출",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "synthetic_files": 1,
+        "ui_file_selection_and_upload": true,
+        "content_verified": true,
+        "original_sha256_match": true,
+        "source": "backend/extraction.py"
+      }
+    },
+    {
+      "feature": "DOCX 업로드·본문 추출",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "synthetic_files": 1,
+        "ui_file_selection_and_upload": true,
+        "content_verified": true,
+        "original_sha256_match": true,
+        "source": "backend/extraction.py"
+      }
+    },
+    {
+      "feature": "PPTX 업로드·본문 추출",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "synthetic_files": 1,
+        "ui_file_selection_and_upload": true,
+        "content_verified": true,
+        "original_sha256_match": true,
+        "source": "backend/extraction.py"
+      }
+    },
+    {
+      "feature": "XLSX 업로드·본문 추출",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "synthetic_files": 1,
+        "ui_file_selection_and_upload": true,
+        "content_verified": true,
+        "original_sha256_match": true,
+        "source": "backend/extraction.py"
+      }
+    },
+    {
+      "feature": "SHA-256 중복·선택 취소",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": "동일 파일 재업로드 후 같은 ID·문서 수 유지. 개별/전체 선택 취소 후 전송되지 않음."
+    },
+    {
+      "feature": "홈·보관함·카드/목록·형식 필터·정렬·페이지 이동",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": "실제 26개 자료, 24+2 페이지, 이름 정렬, PDF 필터·상세 복귀와 필터 유지, 긴 한글 파일명 title 전체 확인."
+    },
+    {
+      "feature": "상세·본문·메모·원본·새로고침",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": "메모 초안/수정 저장 및 재로딩, 원본 다운로드 바이트 비교. 원래 8000/5173에서도 별도 비개인 TXT로 확인 후 제거."
+    },
+    {
+      "feature": "문서 제거·확인 취소·원본 보호",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": "삭제 확인창 취소 시 유지, 승인 시 DB/검색/관련 자료/관리 사본 제거. 원래 시험 입력 파일 8개 바이트 보존."
+    },
+    {
+      "feature": "빈 결과 안내",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": "실제 자료가 없는 카테고리 필터에서 안내 표시. 의미 검색은 임의 식별자에도 유사 후보를 반환할 수 있어 정확 일치와 구분해야 함."
+    },
+    {
+      "feature": "PC 폴더 추가·수정·이름 변경·파일 삭제 상태",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "default_scan_interval_seconds": 2,
+        "measured_ms": {
+          "existing_file": 5348,
+          "new_file": 3861,
+          "modified_text": 4205,
+          "modified_vector": 4482,
+          "rename": 3713,
+          "file_deleted_status": 2145
+        },
+        "delete_state": "missing",
+        "missing_original_http": 404,
+        "note": "기존 합성 파일과 새 합성 파일에 실제 파일 작업. 본문/벡터 갱신이며 외부 AI 재요약 자동 전송은 하지 않음."
+      }
+    },
+    {
+      "feature": "폴더 재시작 유지·연결 해제",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": "독립 QA 서버 실제 종료/재실행 뒤 연결 유지. UI에서 해제 후 연결 레코드 제거·PC 원본 보존."
+    },
+    {
+      "feature": "AI 요약·분류·태그·재분석·영속 저장",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "real_successful_application_calls": 3,
+        "provider": "groq",
+        "model": "openai/gpt-oss-20b",
+        "categories": [
+          "학교",
+          "학교",
+          "학교"
+        ],
+        "summary_tags_nonempty": true,
+        "reload_and_sqlite_restart_preserved": true,
+        "consent_required_each_call": true
+      }
+    },
+    {
+      "feature": "AI 분석 호출 안정성",
+      "actual_test": true,
+      "status": "부분 성공",
+      "evidence": "실제 분석 중 502 한 건 발생. 이후 같은 문서 직접 제공자 진단 응답의 스키마와 UI 재시도 성공. 최초 오류가 제공자/네트워크/스키마 중 무엇이었는지 기존 일반 오류 로그로 확정하지 못함."
+    },
+    {
+      "feature": "정확한 파일명·본문·메모 키워드 검색",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": "각각 별도 고유 문구로 실제 문서 검색. /api/documents FTS5 검색 사용."
+    },
+    {
+      "feature": "의미·하이브리드 검색 품질",
+      "actual_test": true,
+      "status": "부분 성공",
+      "evidence": {
+        "query": "DB 권한을 너무 많이 주면 위험한 이유",
+        "keyword_results": 0,
+        "hybrid_results": 7,
+        "top_two_are_security_documents": true,
+        "top_cosine": 0.8866544365882874,
+        "unrelated_recipe_not_in_top_two": true,
+        "elapsed_ms": 49.7,
+        "limitation": "7개 후보 중 상위 2개가 정답이며 다른 주제의 낮은 순위 후보도 섞임. 일반 품질/정답 확률을 보장하지 않음."
+      }
+    },
+    {
+      "feature": "문서 근거 RAG·인용·출처 클릭·복귀",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "real_groq_http": 200,
+        "provider": "groq",
+        "model": "openai/gpt-oss-20b",
+        "question": "이 보안 과제에서 검토 회의와 보안 시연은 각각 언제 진행하나요?",
+        "answer": "검토 회의는 다음 주 월요일에 진행하고, 보안 시연은 금요일에 진행됩니다.",
+        "selected_synthetic_documents": 1,
+        "excerpt_chars": 199,
+        "quotes_verbatim_and_source_ids_verified": true,
+        "detail_navigation_and_return_state": true
+      }
+    },
+    {
+      "feature": "근거 없는 질문·미동의·키 누락·실제 제공자 오류",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "unrelated_question": {
+          "question": "목성 대기의 메탄 함량과 위성 표면 온도는 무엇인가요?",
+          "passed": true,
+          "external_calls": 0,
+          "candidates": 0,
+          "result": {
+            "status": "insufficient_evidence"
+          }
+        },
+        "missing_key": {
+          "passed": true,
+          "js_errors": [],
+          "analysis_http": 412,
+          "rag_http": 412,
+          "consent_denial_http": 403,
+          "local_search_works": true,
+          "ai_buttons_disabled": true,
+          "no_evidence_status": "insufficient_evidence"
+        },
+        "real_invalid_model": {
+          "test": "real-provider-invalid-model",
+          "expected_http_errors": [
+            {
+              "feature": "analysis",
+              "status": 502
+            },
+            {
+              "feature": "rag",
+              "status": 502
+            }
+          ],
+          "js_errors": [],
+          "passed": true,
+          "no_fabricated_answer": true
+        },
+        "note": "잘못된 모델 시험의 502는 의도한 실패이며 위의 원인 미확정 502와 구분한다. 실패 시 정상 답변을 가장하지 않음."
+      }
+    },
+    {
+      "feature": "허위 인용 거부",
+      "actual_test": false,
+      "status": "부분 성공",
+      "evidence": "backend/tests/test_semantic_rag.py에서 제어된 잘못된 ID/인용 응답을 거부. 이번 실제 Groq 답변의 인용은 정확했으나 실제 모델의 허위 인용 발생 상황을 재현하지는 않았음.",
+      "test_method": "제어 응답 계약 시험. 실제 모델의 허위 인용 상황 미재현."
+    },
+    {
+      "feature": "관련 자료·태그·카테고리·본문·폴더 연결 이유",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "actual_ai_metadata_reasons": [
+          "같은 태그: 데이터베이스, 무단수정, 보안, 정보유출",
+          "같은 카테고리: 학교",
+          "본문 문자열 유사도 0.42 · 공통 표현: 보안, 데이터베이스, 필요, 유출과"
+        ],
+        "folder_relation": true,
+        "unrelated_recipe_not_recommended": true,
+        "document_navigation_and_return": true,
+        "deletion_reflected": true
+      }
+    },
+    {
+      "feature": "실제 프로세스 재시작·DB 무결성·DPAPI",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "documents": 27,
+        "chunks": 27,
+        "documents_notes_ai_results_statuses_unchanged": true,
+        "folders_unchanged": true,
+        "vectors_unchanged": true,
+        "integrity": "ok",
+        "dpapi_key_restored": true,
+        "key_absent_from_qa_logs_and_config_response": true,
+        "qa_log_files_checked": 3
+      }
+    },
+    {
+      "feature": "기존 사용자 자료 보호",
+      "actual_test": true,
+      "status": "성공",
+      "evidence": {
+        "original_documents": 4,
+        "content_notes_summary_category_tags_hashes_preserved": true,
+        "original_active_folder_count": 0,
+        "sqlite_integrity": "ok",
+        "original_server_not_restarted": true,
+        "synthetic_main_smoke_document_removed": true,
+        "qa_encrypted_key_copy_removed": true
+      }
+    }
+  ],
+  "B_issues_and_changes": [
+    {
+      "problem": "화면/필터 응답 대기 중 입력한 검색어 유실",
+      "cause": "검색어를 제출 때만 저장하고 비동기 HTML 렌더가 이전 값을 덮어씀",
+      "files": [
+        "prototype/src/service.js",
+        "prototype/tests/navigation-state.spec.js"
+      ],
+      "change": "입력 시 상태 저장, 렌더 직후 최신 입력값 복원",
+      "verification": "응답 지연을 재현하는 실제 백엔드 회귀 시험: 수정 전 빈 문자열로 실패, 수정 후 통과. 전체 Playwright 26개 통과.",
+      "status": "성공"
+    },
+    {
+      "problem": "AI 분석 502 한 건",
+      "cause": "원인 미확정. 제공자·파싱·스키마 오류가 기존 코드의 일반 502로 통합됨",
+      "change": "추측에 근거한 백엔드 수정 없음. 재시도 및 의도한 제공자 오류 처리 검증",
+      "verification": "재시도 후 요약/분류/태그 및 재분석 성공",
+      "status": "부분 성공"
+    }
+  ],
+  "C_groq_evidence": {
+    "positive_responses_mocked": false,
+    "analysis_application_successes": 3,
+    "additional_direct_provider_diagnostic_schema_valid": true,
+    "rag_application_successes": 1,
+    "analysis_results": [
+      {
+        "category": "학교",
+        "tags": [
+          "데이터베이스 보안",
+          "최소 권한 원칙",
+          "정보 유출",
+          "무단 수정",
+          "검토 회의",
+          "보안 시연",
+          "학교 과제",
+          "데이터베이스 접근",
+          "보안 위험"
+        ],
+        "elapsed_ms": 1561
+      },
+      {
+        "category": "학교",
+        "tags": [
+          "데이터베이스",
+          "보안",
+          "최소권한",
+          "권한검토",
+          "접근통제",
+          "실습",
+          "정보유출",
+          "무단수정"
+        ],
+        "elapsed_ms": 1053
+      },
+      {
+        "category": "학교",
+        "tags": [
+          "데이터베이스",
+          "보안",
+          "권한",
+          "최소권한원칙",
+          "정보유출",
+          "무단수정",
+          "검토회의",
+          "보안시연",
+          "과제",
+          "대학"
+        ],
+        "elapsed_ms": 1062
+      }
+    ],
+    "rag_answer": "검토 회의는 다음 주 월요일에 진행하고, 보안 시연은 금요일에 진행됩니다.",
+    "external_transmission": "선택하고 동의한 비개인 합성 문서만. 실제 사용자 문서 전송 없음.",
+    "failure_handling": "키 누락 412, 미동의 403, 고의 잘못된 모델 실제 호출 502. 원인 미확정 502 한 건도 별도로 남김."
+  },
+  "D_readiness": {
+    "judgment": "실제 로컬 MVP로 사용·발표 시연 가능. 모든 항목의 완전한 안정성/품질을 확정하는 판정은 아님.",
+    "backend_based": true,
+    "remaining_limits": [
+      "의미 검색 낮은 순위 오탐과 미평가 대규모 검색 품질",
+      "외부 API 한도·네트워크·모델 출력 변화 의존, 원인 미확정 502 재발 위험",
+      "인용의 원문 일치가 답변 전체의 논리적 정확도를 증명하지 않음",
+      "OCR 미구현, HWP/HWPX 및 구형 DOC/XLS/PPT 미지원",
+      "RAG는 상위 최대 5개 문서의 문서당 한 청크, 외부 질문 기록의 영속 저장 없음",
+      "현재 서버 처리 중인 업로드 한 건 강제 취소·휴지통·백업 복원 UI 미구현",
+      "폴더의 물리적 파일 삭제는 missing 상태로 남으며 키워드 목록에서 상태 확인 가능. 보관함에서 명시적으로 제거하면 검색·관계에서 사라짐",
+      "URL·이미지의 전체 기능은 이번 실제 사용자 흐름 검증 대상에 포함하지 않았음",
+      "원래 3D 요구를 관련 자료로 대체한 설계 변경은 기말 발표에서 설명 필요"
+    ]
+  },
+  "E_git": {
+    "branch": "feature/real-service-mvp",
+    "initial_head": "a8c220c",
+    "source_fix_commit": "ca723df",
+    "main_preserved": "01963f2745837bd7eac37597ea5bbb40e51a96c7",
+    "force_push_or_history_rewrite": false,
+    "secret_and_runtime_data_committed": false
+  },
+  "F_demo_4_minutes": [
+    {
+      "time": "0:00–0:25",
+      "action": "로컬 실행과 문제 설명. HTML 시제품이 아닌 실제 파일·SQLite 기반임을 설명."
+    },
+    {
+      "time": "0:25–1:05",
+      "action": "검증용 접근권한 TXT·실습 MD를 드롭하고 본문·원본·메모 저장 확인. 다른 형식은 미리 등록한 자료로 보여줌."
+    },
+    {
+      "time": "1:05–1:45",
+      "action": "DB 권한을 너무 많이 주면 위험한 이유 검색. 실제 보안 문서 상위 결과와 관련 본문·필터·출처 확인."
+    },
+    {
+      "time": "1:45–2:30",
+      "action": "비개인 자료의 AI 요약·학교 카테고리·태그 확인. 외부 전송 동의를 읽고 실제 분석 실행. 오류면 한 번 수동 재시도."
+    },
+    {
+      "time": "2:30–3:15",
+      "action": "검토 회의와 보안 시연 일정을 질문. 발췌 확인 후 해당 비개인 문서만 동의하고 RAG 답변·인용·상세 이동 시연."
+    },
+    {
+      "time": "3:15–4:00",
+      "action": "임시 폴더에 새 파일 추가/수정 후 약 4초 대기. 관련 자료의 연결 이유와 삭제 시 원본 보호를 보여줌."
+    },
+    {
+      "time": "4:00–4:30",
+      "action": "메모 새로고침 유지와 지원 범위·검색 오탐·외부 API 의존성을 설명."
+    }
+  ],
+  "regression": {
+    "backend": "32 passed, 194.87s",
+    "playwright": "26 passed, 4.4m",
+    "build": "npm run build success",
+    "note": "Playwright 26개에는 보존된 시제품/3D 회귀 20개가 포함됨. 이것을 실제 서비스 검증으로 대체하지 않았으며 별도 라이브 서비스 시험 12개 그룹과 실제 API 시험을 수행함.",
+    "initial_qa_script_adjustments": "CRLF 비교·엄격 선택자·화면 대기 조건 오류는 QA 스크립트에서만 수정. 검색어 유실은 별도 결정적 회귀 시험으로 서비스 오류를 입증하고 소스를 수정함."
+  },
+  "local_evidence": {
+    "directory": "prototype/qa-output/full-service-a96f9ee8",
+    "files": [
+      "ui-result.json",
+      "folders-result.json",
+      "provider-errors-result.json",
+      "missing-key-result.json",
+      "unrelated-rag-result.json",
+      "restart-result.json",
+      "after-restart-ui.json",
+      "main-live-ui-result.json",
+      "backend.log",
+      "backend-missing-key.log",
+      "backend-restored.log"
+    ],
+    "note": "원시 로컬 증거·시험 DB·스크린샷은 Git에서 제외. 사용자 8000 서버의 전체 터미널 로그는 수집하지 않았고 HTTP 응답·무결성·별도 QA 서버 로그 3개를 검토함."
+  }
+}
