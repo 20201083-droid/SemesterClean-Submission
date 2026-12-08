@@ -75,6 +75,9 @@ def create_app(data_dir=None):
     from .documents import router
     from .schema import migrate
     migrate(app)
+    from .categories import migrate as migrate_categories, router as categories_router
+    migrate_categories(app)
+    app.include_router(categories_router)
     from .semantic import Index,router as semantic_router
     app.state.semantic=Index(app)
     app.include_router(semantic_router)

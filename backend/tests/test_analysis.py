@@ -7,7 +7,7 @@ from backend import analysis
 def test_ai_consent_configuration_and_local_relationships(tmp_path,monkeypatch):
     monkeypatch.delenv('GROQ_API_KEY',raising=False)
     calls=[]
-    def completion(*args):
+    def completion(*args,**kwargs):
         calls.append(args)
         return json.dumps({'summary':'접근 통제와 보안을 다룹니다.','category':'학교','tags':['보안','보안','#접근통제']})
     monkeypatch.setattr(analysis,'request_completion',completion)
@@ -29,6 +29,6 @@ def test_ai_consent_configuration_and_local_relationships(tmp_path,monkeypatch):
         assert all(d['id']!=docs[2]['id'] for d in related)
         c.delete('/api/documents/'+docs[1]['id']+'?confirm=true')
         assert c.get(f'/api/documents/{ident}/related').json()['items']==[]
-        monkeypatch.setattr(analysis,'request_completion',lambda *a:'invalid json')
+        monkeypatch.setattr(analysis,'request_completion',lambda *a,**kw:'invalid json')
         assert c.post(f'/api/documents/{ident}/analyze',json={'consent':True}).status_code==502
         assert c.get('/api/documents',params={'q':'권한'}).json()['total']==1

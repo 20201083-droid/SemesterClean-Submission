@@ -73,7 +73,7 @@ def test_saved_key_analysis_and_rag_require_separate_consent(tmp_path, monkeypat
     monkeypatch.delenv('GROQ_API_KEY', raising=False)
     save_groq_key(tmp_path, DUMMY)
     calls = []
-    def completion(provider, model, key, filename, content):
+    def completion(provider, model, key, filename, content, **kwargs):
         assert key == DUMMY
         calls.append('analysis')
         return json.dumps({'summary': '최소 권한이 필요합니다.', 'category': '학교', 'tags': ['보안']})

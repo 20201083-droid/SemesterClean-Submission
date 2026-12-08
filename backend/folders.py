@@ -88,7 +88,7 @@ def scan(app):
                                 if row and row['source']=='linked' and references==1:
                                     ident=row['id']
                                     with connect(app) as db:
-                                        db.execute("UPDATE documents SET filename=?,content=?,sha256=?,status=?,error=?,summary='',tags='[]',category='',ai_status='not_requested' WHERE id=?", (file.name,content,sha,status,error,ident))
+                                        db.execute("UPDATE documents SET filename=?,content=?,sha256=?,status=?,error=?,summary='',tags='[]',category=CASE WHEN category_source='manual' THEN category ELSE '' END,category_id=CASE WHEN category_source='manual' THEN category_id ELSE 'uncategorized' END,ai_category_id=NULL,ai_category='',ai_status='not_requested' WHERE id=?", (file.name,content,sha,status,error,ident))
                                 else:
                                     ident=str(uuid.uuid4())
                                     with connect(app) as db:
