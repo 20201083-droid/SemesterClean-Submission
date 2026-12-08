@@ -1,6 +1,16 @@
 import { defineConfig } from "vite";
 export default defineConfig({
   server: {
+    watch: {
+      // QA databases, scripts and captures must never reload an active service UI.
+      ignored: [
+        "**/qa-output/**",
+        "**/qa/screenshots/**",
+        "**/qa/videos/**",
+        "**/test-results/**",
+        "**/playwright-report/**",
+      ],
+    },
     proxy: {
       "/api": process.env.SEMESTERCLEAN_API_TARGET || "http://127.0.0.1:8000",
     },

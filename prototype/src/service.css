@@ -379,6 +379,7 @@ summary:focus-visible {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+  margin-bottom: 14px;
 }
 .detail-heading > div {
   min-width: 0;
@@ -414,6 +415,8 @@ summary:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .category-editor select {
   max-width: 220px;
@@ -657,6 +660,33 @@ summary:focus-visible {
 .setup-details {
   margin-top: 20px;
 }
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 14px;
+  border: 1px solid #daddec;
+  border-radius: 8px;
+  background: white;
+  color: #4e447f;
+  text-decoration: none;
+  min-height: 42px;
+}
+.button:hover {
+  background: #f0edff;
+}
+.transmission-paper {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    14px/1.65 "Segoe UI",
+    "Malgun Gothic",
+    sans-serif;
+  max-height: 240px;
+  overflow: auto;
+  padding: 12px;
+  background: #f6f5fb;
+}
 @media (max-width: 1300px) {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -711,5 +741,15 @@ summary:focus-visible {
   }
   .search-tabs button {
     padding: 8px 12px;
+  }
+}
+
+.mobile-settings {
+  display: none;
+}
+@media (max-width: 800px) {
+  .mobile-settings {
+    display: block;
+    margin-top: 12px;
   }
 }

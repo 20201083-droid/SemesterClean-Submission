@@ -69,6 +69,7 @@ let noteDraft = readSession("semesterclean.create-note", {
 });
 const positions = new Map();
 let displayedRoute = "";
+let expectedNavigation = null;
 const trail = readSession("semesterclean.trail", []);
 const status = {
   ready: "본문 추출 완료",
@@ -129,7 +130,7 @@ const fileCard = (d) =>
       "",
     )}</div><p class="source-info" title="${esc(d.source === "linked" ? d.source_path : d.source_url || "로컬 보관소에 원본 사본 저장")}">${d.source === "linked" ? "연결 폴더 · 원본 참조" : d.source === "url" ? "웹페이지 스냅샷" : "직접 등록 · 사본 보관"}</p><div class="card-foot"><span>${esc(status[d.status])}</span><time datetime="${esc(d.created)}" title="${esc(localDate(d.created, true))}">${esc(localDate(d.created))}</time></div></article>`;
 function shell(page, body) {
-  app.innerHTML = `<aside class="sidebar"><a class="brand" href="#library"><span class="brand-mark">${icon("layers-2")}</span><span>SemesterClean<small>나의 자료, 하나의 공간</small></span></a><a class="primary add-main" href="#add">${icon("plus")} 자료 추가</a><div class="nav-label">워크스페이스</div><nav>${menus.map(([id, i, t]) => `<a href="#${id}" class="${id === page ? "active" : ""}">${icon(i)}${t}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="local-card">로컬 실제 파일 서비스</div><a class="settings-link" href="#settings">${icon("settings-2")} 설정 · 실행 안내</a></div></aside><div class="workspace"><header class="topbar"><span>워크스페이스 / ${esc(menus.find((m) => m[0] === page)?.[2] || { detail: "문서 상세", add: "자료 추가", settings: "설정" }[page] || "홈")}</span><span class="tag">LOCAL MVP · 실제 저장</span></header><main id="main">${body}</main><footer>SemesterClean · AI는 문서별 동의 후에만 전송 · 로컬 의미 검색 · RAG는 별도 전송 동의 필요</footer></div>`;
+  app.innerHTML = `<aside class="sidebar"><a class="brand" href="#library"><span class="brand-mark">${icon("layers-2")}</span><span>SemesterClean<small>나의 자료, 하나의 공간</small></span></a><a class="primary add-main" href="#add">${icon("plus")} 자료 추가</a><div class="nav-label">워크스페이스</div><nav>${menus.map(([id, i, t]) => `<a href="#${id}" class="${id === page || (id === "library" && ["detail", "relations"].includes(page)) ? "active" : ""}">${icon(i)}${t}</a>`).join("")}</nav><div class="sidebar-bottom"><div class="local-card">로컬 실제 파일 서비스</div><a class="settings-link" href="#settings">${icon("settings-2")} 설정 · 실행 안내</a></div></aside><div class="workspace"><header class="topbar"><span>워크스페이스 / ${esc(menus.find((m) => m[0] === page)?.[2] || { detail: "문서 상세", add: "자료 추가", settings: "설정", relations: "관련 자료 탐색" }[page] || "홈")}</span><span class="tag">LOCAL MVP · 실제 저장</span></header><main id="main">${body}</main><footer>SemesterClean · AI는 문서별 동의 후에만 전송 · 로컬 의미 검색 · RAG는 별도 전송 동의 필요 <a class="mobile-settings" href="#settings">설정 · 실행 안내</a></footer></div>`;
   // A pending request may have built its HTML before the latest keystroke.
   const searchInput = app.querySelector("#real-search input");
   if (searchInput) searchInput.value = query;
@@ -145,6 +146,10 @@ function shell(page, body) {
 }
 async function render() {
   const ticket = ++generation;
+  const cachedDrafts = readSession("semesterclean.drafts", {});
+  drafts.clear();
+  for (const [id, value] of Object.entries(cachedDrafts)) drafts.set(id, value);
+  noteDraft = readSession("semesterclean.create-note", { title: "", body: "" });
   let route = location.hash.slice(1) || "library";
   if (["home", "search", "relations"].includes(route)) {
     route = "library";
@@ -380,11 +385,13 @@ app.addEventListener("click", async (e) => {
     if (previous) {
       e.preventDefault();
       positions.set(previous.route, previous.y);
+      expectedNavigation = previous.route;
       location.hash = previous.route;
     }
     writeSession("semesterclean.trail", trail);
   } else if (link) {
     const route = location.hash.slice(1) || "library";
+    expectedNavigation = link.getAttribute("href").slice(1);
     trail.push({ route, y: scrollY });
     if (trail.length > 30) trail.shift();
     writeSession("semesterclean.trail", trail);
@@ -434,5 +441,17 @@ installCategories(app, {
     remember();
   },
 });
-addEventListener("hashchange", render);
+addEventListener("hashchange", () => {
+  const route = location.hash.slice(1) || "library";
+  if (route !== expectedNavigation) {
+    const index = trail.findLastIndex((entry) => entry.route === route);
+    if (index >= 0) {
+      positions.set(route, trail[index].y);
+      trail.splice(index);
+      writeSession("semesterclean.trail", trail);
+    }
+  }
+  expectedNavigation = null;
+  render();
+});
 render();

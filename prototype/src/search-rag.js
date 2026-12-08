@@ -9,7 +9,6 @@ let mode = restored.mode || "find",
     ? "이 탭의 최근 답변을 복원했습니다. 자동 외부 전송은 하지 않습니다."
     : "";
 let completed = restored.completed || null;
-let restoredChecked = false;
 function persist() {
   // Never cache evidence tokens, checkboxes or full source excerpts.
   writeSession("semesterclean.rag", { mode, question, answer, completed });
@@ -28,7 +27,11 @@ export async function screen(ctx) {
     view,
     sort,
   } = ctx;
-  if (preview && (preview.kind !== kind || preview.category !== category)) {
+  if (
+    (preview && (preview.kind !== kind || preview.category !== category)) ||
+    (answer?.scope &&
+      (answer.scope.kind !== kind || answer.scope.category !== category))
+  ) {
     preview = null;
     answer = null;
     completed = null;
@@ -39,8 +42,7 @@ export async function screen(ctx) {
     completed = null;
     persist();
   }
-  if (answer && !restoredChecked) {
-    restoredChecked = true;
+  if (answer && mode === "ask") {
     for (const source of answer.citations || []) {
       try {
         const doc = await api("/documents/" + source.id);
@@ -57,10 +59,9 @@ export async function screen(ctx) {
     }
   }
   const status = await api("/semantic/status");
-  const categories = (await api("/categories")).items;
   const tabs = `<div class="tabs search-tabs" role="tablist" aria-label="보관함 작업"><button role="tab" aria-selected="${mode === "find"}" data-search-tab="find" class="${mode === "find" ? "selected" : ""}">문서 검색</button><button role="tab" aria-selected="${mode === "ask"}" data-search-tab="ask" class="${mode === "ask" ? "selected" : ""}">내 자료에 질문</button></div>`;
   const info = `<details class="search-status"><summary>로컬 검색 색인 ${status.indexed}/${status.total}개 ${status.indexing ? "· 처리 중" : ""}${status.error ? " · 확인 필요" : ""}</summary><p>키워드 + 다국어 E5 의미 검색 · ${esc(status.error || "본문을 외부로 전송하지 않습니다.")}</p>${!status.installed ? "<p>모델 설치 필요: .venv\\Scripts\\python.exe -m backend.semantic --download. 설치 전에도 키워드 검색은 가능합니다.</p>" : ""}<button data-index-retry>색인 상태 갱신 / 실패 재시도</button></details>`;
-  const filters = `<div class="filter-bar"><label>파일 형식<select id="real-kind"><option value="">전체</option>${["PDF", "DOCX", "TXT", "MD", "PPTX", "XLSX", "PNG", "JPG", "URL"].map((k) => `<option ${kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></label>${controls({ category, sort, view, esc, categories, ask: mode === "ask" })}${query || kind || category ? "<button data-clear-filters>검색·필터 초기화</button>" : ""}</div>`;
+  const filters = `<div class="filter-bar"><label>파일 형식<select id="real-kind"><option value="">전체</option>${["PDF", "DOCX", "TXT", "MD", "PPTX", "XLSX", "PNG", "JPG", "URL"].map((k) => `<option ${kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></label>${controls({ category, sort, view, esc, ask: mode === "ask" })}${query || kind || category ? "<button data-clear-filters>검색·필터 초기화</button>" : ""}</div>`;
   const header = `<div class="page-heading"><div><h1>자료 보관함</h1><p>${mode === "find" ? "파일명·본문·메모에서 원하는 문서를 찾으세요." : "저장한 자료의 근거를 확인하고, 동의한 발췌로 AI 답변을 받으세요."}</p></div></div>${tabs}`;
   if (mode === "find") {
     const r = await api(
@@ -159,6 +160,8 @@ export function installSearch(app, { api, render, toast, scope }) {
     }
     if (e.target.id === "rag-answer") {
       if (!preview || busy) return;
+      const sending = preview;
+      const sentQuestion = question;
       const ids = [...app.querySelectorAll("[data-rag-consent]:checked")].map(
         (el) => el.dataset.ragConsent,
       );
@@ -174,15 +177,30 @@ export function installSearch(app, { api, render, toast, scope }) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            question,
-            kind: preview.kind,
-            category: preview.category,
-            evidence_token: preview.evidence_token,
+            question: sentQuestion,
+            kind: sending.kind,
+            category: sending.category,
+            evidence_token: sending.evidence_token,
             consent_doc_ids: ids,
           }),
         });
+        const currentScope = scope();
+        if (
+          currentScope.kind !== sending.kind ||
+          currentScope.category !== sending.category ||
+          question !== sentQuestion
+        ) {
+          preview = null;
+          answer = null;
+          completed = null;
+          persist();
+          message =
+            "질문 범위가 바뀌어 이전 요청의 답변을 표시하지 않았습니다. 현재 범위에서 다시 질문하세요.";
+          return;
+        }
         answer = {
           expires: Date.now() + 30 * 60 * 1000,
+          scope: { kind: sending.kind, category: sending.category },
           status: response.status,
           answer: response.answer,
           citations: (response.citations || []).map(
@@ -197,15 +215,14 @@ export function installSearch(app, { api, render, toast, scope }) {
           ),
         };
         completed = {
-          provider: preview.provider,
-          model: preview.model,
-          documents: preview.sources
+          provider: sending.provider,
+          model: sending.model,
+          documents: sending.sources
             .filter((s) => ids.includes(s.id))
             .map(({ filename, start, end }) => ({ filename, start, end })),
         };
         preview = null;
         persist();
-        restoredChecked = false;
         message =
           answer.status === "answered"
             ? "답변과 인용 근거를 확인하세요."
@@ -214,7 +231,11 @@ export function installSearch(app, { api, render, toast, scope }) {
         message = "답변 생성 실패 · " + error.message;
       } finally {
         busy = false;
-        render();
+        await render();
+        if (answer)
+          app
+            .querySelector("#rag-result")
+            ?.scrollIntoView({ block: "start", behavior: "instant" });
       }
     }
   });

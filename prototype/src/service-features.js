@@ -35,7 +35,7 @@ export async function extras(d, { api, esc }) {
             "",
           )}</div><small>${esc(d.ai_provider)} / ${esc(d.ai_model)} · ${esc(localDate(d.ai_at, true))}</small>`
       : "<p>아직 AI 요약이 없습니다. 아래에서 전송 내용을 확인하고 동의한 뒤 분석하세요.</p>"
-  }${d.ai_error ? `<p role="status">${esc(d.ai_error)}</p>` : ""}<details class="analysis-options"><summary>AI 분석 / 재분석 · ${esc(!cfg.configured || !cfg.model ? "AI 설정 필요" : d.ai_status === "ready" ? "분석 완료" : "동의 후 실행")}</summary><p>${esc(cfg.provider)} / ${esc(cfg.model || "모델 미설정")}에 파일명과 본문 앞 최대 ${cfg.max_content_chars.toLocaleString()}자를 전송합니다. 메모·경로는 전송하지 않습니다.</p><details><summary>실제 전송 본문 확인</summary><pre class="real-paper">${esc(d.content.slice(0, 12000))}</pre></details><label><input type="checkbox" id="ai-consent"> 이 문서 내용의 외부 전송에 동의합니다.</label><button class="primary" data-analyze="${d.id}" ${!cfg.configured || !cfg.model || !d.content ? "disabled" : ""}>AI 분석 / 재분석</button><a href="#settings">AI 설정 안내</a></details></section>`;
+  }${d.ai_error ? `<p role="status">${esc(d.ai_error)}</p>` : ""}<details class="analysis-options"><summary>AI 분석 / 재분석 · ${esc(!cfg.configured || !cfg.model ? "AI 설정 필요" : d.ai_status === "ready" ? "분석 완료" : "동의 후 실행")}</summary><p>${esc(cfg.provider)} / ${esc(cfg.model || "모델 미설정")}에 파일명과 본문 앞 최대 ${cfg.max_content_chars.toLocaleString()}자를 전송합니다. 메모·경로는 전송하지 않습니다.</p><details><summary>실제 전송 본문 확인</summary><pre class="transmission-paper">${esc(d.content.slice(0, 12000))}</pre></details><label><input type="checkbox" id="ai-consent"> 이 문서 내용의 외부 전송에 동의합니다.</label><button class="primary" data-analyze="${d.id}" ${!cfg.configured || !cfg.model || !d.content ? "disabled" : ""}>AI 분석 / 재분석</button><a href="#settings">AI 설정 안내</a></details></section>`;
 }
 export async function pageFeatures(page, id, { api, esc }) {
   if (page === "folders") {
@@ -97,13 +97,15 @@ export function install(app, { api, toast, render, onRemoved }) {
           return;
         }
         analyze.disabled = true;
+        const analysisRoute = location.hash;
         analyze.textContent = "AI 분석 중 · 로컬 검색은 사용 가능";
         await api("/documents/" + analyze.dataset.analyze + "/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ consent: true }),
         });
-        render();
+        if (location.hash === analysisRoute) await render();
+        else toast("AI 분석을 저장했습니다. 문서 상세에서 확인하세요.");
       }
       if (e.target.closest("[data-refresh]")) render();
     } catch (error) {
