@@ -147,7 +147,8 @@ class Index:
 
 
 @router.get('/status')
-def status(request:Request):return request.app.state.semantic.status()
+def status(request:Request):
+    return {**request.app.state.semantic.status(), 'relevance': request.app.state.reranker.status()}
 
 
 @router.post('/retry')

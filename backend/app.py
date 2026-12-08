@@ -23,6 +23,12 @@ def create_app(data_dir=None):
         worker.start()
         semantic_worker=threading.Thread(target=app.state.semantic.run,args=(stop,),daemon=True)
         semantic_worker.start()
+        # Pay model startup cost before accepting the first search request.
+        # An absent/broken optional model must not prevent local file management.
+        try:
+            app.state.reranker.warm()
+        except Exception:
+            pass
         yield
         stop.set()
         worker.join(timeout=10)
@@ -80,6 +86,8 @@ def create_app(data_dir=None):
     app.include_router(categories_router)
     from .semantic import Index,router as semantic_router
     app.state.semantic=Index(app)
+    from .rerank import Reranker
+    app.state.reranker=Reranker()
     app.include_router(semantic_router)
     app.include_router(router)
     from .folders import router as folders_router
