@@ -1,0 +1,3 @@
+export function relatedCards(items, esc, rebase = (id) => `#relations/${id}`) {
+  return `<div class="related-cards">${items.map((d) => `<article class="panel related-card"><span class="tag">${esc(d.type)}</span><h2><a href="#detail/${d.id}" title="${esc(d.filename)}">${esc(d.filename)}</a></h2><p class="related-excerpt">${esc(d.excerpt)}</p><div class="connection-reasons"><strong>연결 이유</strong><ul>${d.reasons.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div><div class="actions"><a class="primary" href="#detail/${d.id}">문서 열기</a><a class="button" href="${rebase(d.id)}">이 문서 기준으로 탐색</a></div></article>`).join("") || '<section class="empty"><h2>확인 가능한 연결 근거가 없습니다.</h2><p>다른 자료를 선택하거나 문서에 관련 메모·태그를 추가해보세요.</p></section>'}</div>`;
+}
