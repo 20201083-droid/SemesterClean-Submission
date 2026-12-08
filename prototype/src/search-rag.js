@@ -1,9 +1,19 @@
-let mode = "find",
-  question = "",
+import { readSession, writeSession } from "./service-state.js";
+const restored = readSession("semesterclean.rag", {});
+let mode = restored.mode || "find",
+  question = restored.question || "",
   preview = null,
-  answer = null,
+  answer = restored.answer || null,
   busy = false,
-  message = "";
+  message = restored.answer
+    ? "이 탭의 최근 답변을 복원했습니다. 자동 외부 전송은 하지 않습니다."
+    : "";
+let completed = restored.completed || null;
+let restoredChecked = false;
+function persist() {
+  // Never cache evidence tokens, checkboxes or full source excerpts.
+  writeSession("semesterclean.rag", { mode, question, answer, completed });
+}
 export async function screen(ctx) {
   const {
     api,
@@ -21,11 +31,32 @@ export async function screen(ctx) {
   if (preview && (preview.kind !== kind || preview.category !== category)) {
     preview = null;
     answer = null;
+    completed = null;
+    persist();
+  }
+  if (answer && !restoredChecked) {
+    restoredChecked = true;
+    for (const source of answer.citations || []) {
+      try {
+        const doc = await api("/documents/" + source.id);
+        if (doc.sha256 !== source.sha256 || !doc.content.includes(source.quote))
+          throw Error("변경됨");
+      } catch {
+        answer = null;
+        completed = null;
+        message =
+          "근거 문서가 변경·삭제되어 이전 답변을 제거했습니다. 다시 질문하세요.";
+        persist();
+        break;
+      }
+    }
   }
   const status = await api("/semantic/status");
-  const tabs = `<div class="tabs"><button data-search-tab="find" class="${mode === "find" ? "selected" : ""}">자료 찾기</button><button data-search-tab="ask" class="${mode === "ask" ? "selected" : ""}">AI에게 질문하기</button></div>`;
-  const info = `<div class="notice">로컬 다국어 E5 의미 검색 + SQLite 키워드 검색 · 색인 ${status.indexed}/${status.total}개 ${status.indexing ? "처리 중" : ""}<br>${esc(status.error || "")} ${status.failures.length ? "실패 " + status.failures.length + "건" : ""}${!status.installed ? "<p>최초 모델 설치 필요: 프로젝트 루트에서 .venv\\Scripts\\python.exe -m backend.semantic --download (약 140MB). 모델 없이도 키워드 검색은 동작합니다.</p>" : ""}<button data-index-retry>색인 상태 갱신 / 실패 재시도</button></div>`;
-  const filters = `<div class="filter-bar"><label>형식<select id="real-kind"><option value="">전체</option>${["PDF", "DOCX", "TXT", "MD", "PPTX", "XLSX", "PNG", "JPG", "URL"].map((k) => `<option ${kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></label>${controls({ category, sort, view, esc })}</div>`;
+  const categories = (await api("/categories")).items;
+  const tabs = `<div class="tabs search-tabs" role="tablist" aria-label="보관함 작업"><button role="tab" aria-selected="${mode === "find"}" data-search-tab="find" class="${mode === "find" ? "selected" : ""}">문서 검색</button><button role="tab" aria-selected="${mode === "ask"}" data-search-tab="ask" class="${mode === "ask" ? "selected" : ""}">내 자료에 질문</button></div>`;
+  const info = `<details class="search-status"><summary>로컬 검색 색인 ${status.indexed}/${status.total}개 ${status.indexing ? "· 처리 중" : ""}${status.error ? " · 확인 필요" : ""}</summary><p>키워드 + 다국어 E5 의미 검색 · ${esc(status.error || "본문을 외부로 전송하지 않습니다.")}</p>${!status.installed ? "<p>모델 설치 필요: .venv\\Scripts\\python.exe -m backend.semantic --download. 설치 전에도 키워드 검색은 가능합니다.</p>" : ""}<button data-index-retry>색인 상태 갱신 / 실패 재시도</button></details>`;
+  const filters = `<div class="filter-bar"><label>파일 형식<select id="real-kind"><option value="">전체</option>${["PDF", "DOCX", "TXT", "MD", "PPTX", "XLSX", "PNG", "JPG", "URL"].map((k) => `<option ${kind === k ? "selected" : ""}>${k}</option>`).join("")}</select></label>${controls({ category, sort, view, esc, categories, ask: mode === "ask" })}${query || kind || category ? "<button data-clear-filters>검색·필터 초기화</button>" : ""}</div>`;
+  const header = `<div class="page-heading"><div><h1>자료 보관함</h1><p>${mode === "find" ? "파일명·본문·메모에서 원하는 문서를 찾으세요." : "저장한 자료의 근거를 확인하고, 동의한 발췌로 AI 답변을 받으세요."}</p></div></div>${tabs}`;
   if (mode === "find") {
     const r = await api(
       "/search?" +
@@ -38,9 +69,14 @@ export async function screen(ctx) {
           limit: "24",
         }),
     );
-    return `<h1>자연어 자료 검색</h1>${tabs}${info}${searchForm()}${filters}<p>${r.total}개 결과 · ${r.elapsed_ms ?? 0}ms ${r.mode === "keyword" ? "키워드 대체 검색" : sort === "relevance" ? "하이브리드 관련도순" : "하이브리드 후보 · 선택한 정렬"}</p><p role="status">${esc(r.warning || "")}${r.index?.pending ? " · 아직 색인되지 않은 자료 " + r.index.pending + "개는 키워드로 먼저 검색됩니다." : ""}</p><div class="${view === "list" ? "doc-list" : "cards"}">${r.items.map((d) => `<div class="search-result">` + fileCard(d) + `<p class="muted">${esc((d.reasons || []).join(" · "))}${d.start !== undefined ? " · 본문 문자 " + d.start + "–" + d.end : ""}</p></div>`).join("") || "<p>일치하는 자료가 없습니다.</p>"}</div><div class="actions"><button data-page="${Math.max(0, offset - 24)}" ${offset === 0 ? "disabled" : ""}>이전</button><span>${r.items.length ? offset + 1 : 0}–${offset + r.items.length} / ${r.total} · 후보 방식별 최대 100개</span><button data-page="${offset + 24}" ${offset + 24 >= r.total ? "disabled" : ""}>다음</button></div>`;
+    const overview = await api("/overview");
+    const recent = overview.recent.slice(0, 3);
+    return `${header}${searchForm()}${filters}<div class="result-heading"><h2>${query ? "검색 결과" : "전체 자료"} ${r.total}개</h2><span>${query ? (r.mode === "keyword" ? "키워드 검색" : "키워드 + 의미 검색") : "최신 자료를 한곳에서"} · ${esc(sort === "new" ? "최신순" : sort === "relevance" ? "관련도순" : sort === "name" ? "이름순" : "오래된순")}</span></div>${r.warning ? `<p role="status">${esc(r.warning)}</p>` : ""}${r.items.length ? `<div class="${view === "list" ? "doc-list" : "cards"}">${r.items.map((d) => fileCard(d)).join("")}</div>` : '<section class="empty"><h2>일치하는 자료가 없습니다.</h2><p>검색어를 줄이거나 카테고리·파일 형식을 변경해보세요.</p><button data-clear-filters>검색·필터 초기화</button><a href="#add">자료 추가</a></section>'}<div class="actions pagination"><button data-page="${Math.max(0, offset - 24)}" ${offset === 0 ? "disabled" : ""}>이전</button><span>${r.items.length ? offset + 1 : 0}–${offset + r.items.length} / ${r.total}</span><button data-page="${offset + 24}" ${offset + 24 >= r.total ? "disabled" : ""}>다음</button></div><details class="workspace-status"><summary>최근 확인 문서 · 연결 폴더 ${overview.folders.length}개 · AI 분석 완료 ${overview.ai_states.ready || 0}개</summary><div class="recent-docs">${recent.map((d) => `<a href="#detail/${d.id}" title="${esc(d.filename)}">${esc(d.filename)}</a>`).join("") || "<p>아직 확인한 문서가 없습니다.</p>"}</div><a href="#folders">폴더 및 감시 상태 확인</a><p>AI 미요청 ${overview.ai_states.not_requested || 0} · AI 실패 ${overview.ai_states.failed || 0} · 추출 실패 ${overview.states.failed || 0}</p></details>${info}${query ? '<small class="muted">검색 후보는 키워드·의미 방식별 최대 100개입니다. 검색어를 구체화하면 더 정확하게 찾을 수 있습니다.</small>' : ""}`;
   }
-  return `<h1>저장된 자료에 질문하기</h1>${tabs}${info}${filters}<form id="rag-prepare"><label>질문<textarea id="rag-question" required maxlength="1000" rows="3" ${busy ? "disabled" : ""}>${esc(question)}</textarea></label><button class="primary" ${busy ? "disabled" : ""}>근거 자료 찾기 · 아직 외부 전송 안 함</button></form><p role="status">${esc(message)}</p>${preview ? `<section class="panel" id="rag-preview"><h2>전송할 자료와 범위 확인</h2><p>제공자 ${esc(preview.provider)} / ${esc(preview.model || "모델 미설정")}에 질문과 아래에서 선택한 파일명·발췌문만 전송합니다. 기존 요약 동의는 사용하지 않습니다.</p>${preview.sources.map((s) => `<section><label><input type="checkbox" data-rag-consent="${s.id}"> 이 자료의 아래 발췌 전송에 동의</label><a href="#detail/${s.id}">${esc(s.filename)}</a><small>본문 문자 ${s.start}–${s.end}</small><blockquote>${esc(s.text)}</blockquote></section>`).join("") || "<p>저장된 자료에서 충분한 근거를 찾지 못했습니다. 외부 호출하지 않습니다.</p>"}<button id="rag-answer" class="primary" ${busy || !preview.sources.length || !preview.configured || !preview.model ? "disabled" : ""}>선택한 자료만 전송하여 답변 생성</button>${!preview.configured || !preview.model ? "<p>AI 설정 필요 · 키와 모델을 설정하세요.</p>" : ""}</section>` : ""}${answer ? `<section class="panel" id="rag-result"><h2>문서 근거 답변</h2><p style="white-space:pre-wrap">${esc(answer.answer)}</p>${(answer.citations || []).map((s) => `<p><a href="#detail/${s.id}">${esc(s.filename)}</a> · 본문 문자 ${s.start}–${s.end}</p><blockquote>${esc(s.quote)}</blockquote>`).join("")}<small>AI 답변은 원문과 비교하세요. 인용 검증이 답변의 모든 의미를 보장하지는 않습니다.</small></section>` : ""}`;
+  const result = answer
+    ? `<section class="panel" id="rag-result"><div class="result-heading"><h2>문서 근거 답변</h2><button data-clear-rag>질문·답변 지우기</button></div><p class="answer-text">${esc(answer.answer)}</p>${(answer.citations || []).map((s) => `<div class="citation"><a href="#detail/${s.id}">${esc(s.filename)}</a><small>본문 문자 ${s.start}–${s.end}</small><blockquote>${esc(s.quote)}</blockquote></div>`).join("")}<small>AI 답변은 원문과 비교하세요. 인용 검증이 답변의 모든 의미를 보장하지는 않습니다. 답변은 이 탭에서 최대 30분 임시 보존합니다.</small>${completed ? `<details class="transmission-record"><summary>전송 완료 기록 · ${esc(completed.provider)} / ${esc(completed.model)} · ${completed.documents.length}개 자료</summary><p>전송한 질문과 선택한 발췌만 사용했습니다. 재질문 시 새로 동의해야 합니다.</p>${completed.documents.map((d) => `<p>${esc(d.filename)} · 본문 문자 ${d.start}–${d.end}</p>`).join("")}</details>` : ""}</section>`
+    : "";
+  return `${header}${filters}${result}<form id="rag-prepare"><label>내 자료에 질문<textarea id="rag-question" required maxlength="1000" rows="3" ${busy ? "disabled" : ""} placeholder="예: DB 권한을 너무 많이 주면 왜 위험한가요?">${esc(question)}</textarea></label><div class="actions"><button class="primary" ${busy ? "disabled" : ""}>근거 자료 찾기 · 아직 외부 전송 안 함</button>${!answer ? '<button type="button" data-clear-rag>질문 지우기</button>' : ""}</div></form><p role="status">${esc(message)}</p>${preview && !answer ? `<section class="panel" id="rag-preview"><h2>전송할 자료와 범위 확인</h2><p>${esc(preview.provider)} / ${esc(preview.model || "모델 미설정")}에 질문과 아래에서 선택한 파일명·발췌문만 전송합니다. 요약 동의와 별개로 매번 동의가 필요합니다.</p>${preview.sources.map((s) => `<section><a href="#detail/${s.id}">${esc(s.filename)}</a><small>본문 문자 ${s.start}–${s.end}</small><blockquote>${esc(s.text)}</blockquote><label><input type="checkbox" data-rag-consent="${s.id}"> 이 자료의 위 발췌 전송에 동의</label></section>`).join("") || "<p>저장된 자료에서 충분한 근거를 찾지 못했습니다. 외부 호출하지 않습니다.</p>"}<button id="rag-answer" class="primary" ${busy || !preview.sources.length || !preview.configured || !preview.model ? "disabled" : ""}>선택한 자료만 전송하여 답변 생성</button>${!preview.configured || !preview.model ? "<p>AI 설정 필요 · 키와 모델을 설정하세요.</p>" : ""}</section>` : ""}${info}`;
 }
 
 export function installSearch(app, { api, render, toast, scope }) {
@@ -49,6 +85,8 @@ export function installSearch(app, { api, render, toast, scope }) {
       question = e.target.value;
       preview = null;
       answer = null;
+      completed = null;
+      persist();
       app.querySelector("#rag-preview")?.setAttribute("hidden", "");
       app.querySelector("#rag-result")?.setAttribute("hidden", "");
     }
@@ -60,6 +98,8 @@ export function installSearch(app, { api, render, toast, scope }) {
     busy = true;
     preview = null;
     answer = null;
+    completed = null;
+    persist();
     message = "관련 자료 검색 중";
     render();
     try {
@@ -92,6 +132,16 @@ export function installSearch(app, { api, render, toast, scope }) {
     const tab = e.target.closest("[data-search-tab]");
     if (tab) {
       mode = tab.dataset.searchTab;
+      persist();
+      render();
+    }
+    if (e.target.closest("[data-clear-rag]")) {
+      question = "";
+      preview = null;
+      answer = null;
+      completed = null;
+      message = "";
+      sessionStorage.removeItem("semesterclean.rag");
       render();
     }
     if (e.target.closest("[data-index-retry]")) {
@@ -115,7 +165,7 @@ export function installSearch(app, { api, render, toast, scope }) {
       message = "동의한 근거로 답변 생성 중";
       render();
       try {
-        answer = await api("/rag/answer", {
+        const response = await api("/rag/answer", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -126,6 +176,30 @@ export function installSearch(app, { api, render, toast, scope }) {
             consent_doc_ids: ids,
           }),
         });
+        answer = {
+          status: response.status,
+          answer: response.answer,
+          citations: (response.citations || []).map(
+            ({ id, filename, start, end, quote, sha256 }) => ({
+              id,
+              filename,
+              start,
+              end,
+              quote,
+              sha256,
+            }),
+          ),
+        };
+        completed = {
+          provider: preview.provider,
+          model: preview.model,
+          documents: preview.sources
+            .filter((s) => ids.includes(s.id))
+            .map(({ filename, start, end }) => ({ filename, start, end })),
+        };
+        preview = null;
+        persist();
+        restoredChecked = false;
         message =
           answer.status === "answered"
             ? "답변과 인용 근거를 확인하세요."

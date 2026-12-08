@@ -1,33 +1,45 @@
-const categories = ["학교", "프로젝트", "창업", "업무", "일상", "미분류"];
-export function controls({ category, sort, view, esc }) {
-  return `<label>카테고리 <select id="real-category"><option value="">전체</option>${categories.map((c) => `<option ${category === c ? "selected" : ""}>${c}</option>`).join("")}</select></label><label>정렬 <select id="real-sort">${[
-    ["relevance", "관련도순"],
-    ["new", "최신순"],
-    ["old", "오래된순"],
-    ["name", "이름순"],
-  ]
-    .map(
-      ([v, t]) =>
-        `<option value="${v}" ${sort === v ? "selected" : ""}>${t}</option>`,
-    )
-    .join(
-      "",
-    )}</select></label><button data-view="${view === "list" ? "grid" : "list"}">${view === "list" ? "카드 보기" : "목록 보기"}</button>`;
+import { categoryOptions } from "./category-ui.js";
+import { localDate } from "./service-state.js";
+export function controls({ category, sort, view, esc, ask = false }) {
+  return `<label>카테고리 <select id="real-category"><option value="">전체</option>${categoryOptions(esc, category)}</select></label><button data-manage-categories>카테고리 관리</button>${
+    ask
+      ? ""
+      : `<label>정렬 <select id="real-sort">${[
+          ["new", "최신순"],
+          ["relevance", "관련도순"],
+          ["old", "오래된순"],
+          ["name", "이름순"],
+        ]
+          .map(
+            ([v, t]) =>
+              `<option value="${v}" ${sort === v ? "selected" : ""}>${t}</option>`,
+          )
+          .join(
+            "",
+          )}</select></label><button data-view="${view === "list" ? "grid" : "list"}">${view === "list" ? "카드 보기" : "목록 보기"}</button>`
+  }`;
 }
 export function menu(d) {
   return `<details class="doc-menu"><summary aria-label="문서 작업 메뉴">⋯</summary><div><a href="#detail/${d.id}">문서 열기</a><button data-remove-doc="${d.id}">보관함에서 제거</button></div></details>`;
 }
 export async function extras(d, { api, esc }) {
-  const [cfg, related] = await Promise.all([
-    api("/ai/config"),
-    api("/documents/" + d.id + "/related"),
-  ]);
-  return `<section class="panel"><h2>AI 요약 · 분류 · 태그</h2><p>${esc(d.ai_status === "ready" ? "분석 완료 · " + d.ai_provider + " / " + d.ai_model : !cfg.configured || !cfg.model ? "AI 설정 필요" : d.ai_status === "not_requested" ? "동의 전 · 외부 전송 비활성" : d.ai_status)}</p>${d.summary ? `<p>마지막 저장된 분석 결과 · ${esc(d.ai_at)}</p><p>${esc(d.summary)}</p><p>추천 카테고리: ${esc(d.category)} · 태그: ${esc(JSON.parse(d.tags).join(", "))}</p><small>AI가 생성한 추천입니다. 원문과 비교하세요. ${esc(d.ai_at)}</small>` : ""}${d.ai_error ? `<p role="status">${esc(d.ai_error)}</p>` : ""}<p>${esc(cfg.provider)} / ${esc(cfg.model || "모델 미설정")}에 파일명과 본문 앞 최대 ${cfg.max_content_chars.toLocaleString()}자를 전송합니다. 메모와 원본 경로는 전송하지 않습니다.</p><label><input type="checkbox" id="ai-consent"> 이 문서 내용의 외부 전송에 동의합니다.</label><button class="primary" data-analyze="${d.id}" ${!cfg.configured || !cfg.model || !d.content ? "disabled" : ""}>AI 분석 / 재분석</button><a href="#settings">AI 설정 안내</a></section><section class="panel"><h2>관련 자료</h2><p>${esc(related.method)}</p><a class="primary" href="#relations/${d.id}">관련 자료 보기 (${related.items.length})</a></section>`;
+  const cfg = await api("/ai/config");
+  return `<section class="panel ai-summary"><h2>AI 요약</h2>${
+    d.summary
+      ? `<p>${esc(d.summary)}</p><div class="card-tags">${JSON.parse(
+          d.tags || "[]",
+        )
+          .map((t) => `<span class="tag">#${esc(t)}</span>`)
+          .join(
+            "",
+          )}</div><small>${esc(d.ai_provider)} / ${esc(d.ai_model)} · ${esc(localDate(d.ai_at, true))}</small>`
+      : "<p>아직 AI 요약이 없습니다. 아래에서 전송 내용을 확인하고 동의한 뒤 분석하세요.</p>"
+  }${d.ai_error ? `<p role="status">${esc(d.ai_error)}</p>` : ""}<details class="analysis-options"><summary>AI 분석 / 재분석 · ${esc(!cfg.configured || !cfg.model ? "AI 설정 필요" : d.ai_status === "ready" ? "분석 완료" : "동의 후 실행")}</summary><p>${esc(cfg.provider)} / ${esc(cfg.model || "모델 미설정")}에 파일명과 본문 앞 최대 ${cfg.max_content_chars.toLocaleString()}자를 전송합니다. 메모·경로는 전송하지 않습니다.</p><details><summary>실제 전송 본문 확인</summary><pre class="real-paper">${esc(d.content.slice(0, 12000))}</pre></details><label><input type="checkbox" id="ai-consent"> 이 문서 내용의 외부 전송에 동의합니다.</label><button class="primary" data-analyze="${d.id}" ${!cfg.configured || !cfg.model || !d.content ? "disabled" : ""}>AI 분석 / 재분석</button><a href="#settings">AI 설정 안내</a></details></section>`;
 }
 export async function pageFeatures(page, id, { api, esc }) {
   if (page === "folders") {
     const list = await api("/folders");
-    return `<h1>연결된 폴더</h1><p>2초 주기 실제 폴더 비교 · 두 번의 안정성 확인 후 색인합니다. 원본은 수정하지 않습니다.</p><section class="panel"><form id="folder-connect"><label>실제 절대 폴더 경로<input name="path" required placeholder="C:\\Users\\사용자\\Documents\\학교 자료"></label><button class="primary">폴더 연결</button></form></section><button data-refresh>상태 새로고침</button>${list.map((f) => `<section class="panel"><h2>${esc(f.path)}</h2><p>${esc(f.status)} · ${esc(f.last_scan)}</p><p>${esc(f.error)}</p><button data-folder-remove="${f.id}">연결 해제 · 원본 보존</button><button data-folder-restore="${f.id}">제외한 자료 다시 포함</button></section>`).join("") || "<p>연결된 폴더가 없습니다.</p>"}`;
+    return `<h1>연결된 폴더</h1><p>2초 주기 실제 폴더 비교 · 두 번의 안정성 확인 후 색인합니다. 원본은 수정하지 않습니다.</p><section class="panel"><form id="folder-connect"><label>실제 절대 폴더 경로<input name="path" required placeholder="C:\\Users\\사용자\\Documents\\학교 자료"></label><button class="primary">폴더 연결</button></form></section><button data-refresh>상태 새로고침</button>${list.map((f) => `<section class="panel"><h2 class="path" title="${esc(f.path)}">${esc(f.path)}</h2><p>${esc(f.status)} · ${esc(localDate(f.last_scan, true))} (한국 시간)</p><p>${esc(f.error)}</p><button data-folder-remove="${f.id}">연결 해제 · 원본 보존</button><button data-folder-restore="${f.id}">제외한 자료 다시 포함</button></section>`).join("") || "<p>연결된 폴더가 없습니다.</p>"}`;
   }
   if (page === "relations") {
     if (!id) {
