@@ -4,6 +4,62 @@ import os from "node:os";
 import path from "node:path";
 test.use({ baseURL: "http://127.0.0.1:5175" });
 
+test("URL 상세는 웹 원문을 새 탭으로 열고 저장한 본문은 별도 다운로드", async ({
+  page,
+  context,
+}) => {
+  const content = "공개 페이지 수집 본문 " + Date.now();
+  const response = await page.request.post("/api/documents", {
+    multipart: {
+      file: {
+        name: "public-page.md",
+        mimeType: "text/markdown",
+        buffer: Buffer.from(content),
+      },
+    },
+  });
+  expect(response.ok()).toBe(true);
+  const { document: doc } = await response.json();
+  const sourceUrl = "https://example.com/article?topic=school&week=13";
+  try {
+    // Exercise the URL detail API contract without an external-site dependency.
+    // The saved snapshot and download still use the isolated real backend.
+    await page.route("**/api/documents/" + doc.id, (route) =>
+      route.fulfill({
+        json: { ...doc, source: "url", type: "URL", source_url: sourceUrl },
+      }),
+    );
+    await context.route(sourceUrl, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<h1>Public source page</h1>",
+      }),
+    );
+    await page.goto("/#detail/" + doc.id);
+    const original = page.getByRole("link", { name: "원본 웹페이지 열기" });
+    await expect(original).toHaveAttribute("href", sourceUrl);
+    await expect(original).toHaveAttribute("target", "_blank");
+    await expect(original).toHaveAttribute("rel", "noopener noreferrer");
+    const [popup] = await Promise.all([
+      page.waitForEvent("popup"),
+      original.click(),
+    ]);
+    await expect(popup).toHaveURL(sourceUrl);
+    await expect(popup.locator("h1")).toHaveText("Public source page");
+    await popup.close();
+    await page.getByText("자료 정보 · 저장 위치", { exact: true }).click();
+    const snapshot = page.getByRole("link", { name: "저장한 본문 다운로드" });
+    await expect(snapshot).toHaveAttribute("href", doc.original_url);
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      snapshot.click(),
+    ]);
+    expect(await readFile(await download.path(), "utf8")).toBe(content);
+  } finally {
+    await page.request.delete("/api/documents/" + doc.id + "?confirm=true");
+  }
+});
+
 test("실제 TXT 등록·본문 검색·원본 바이트·메모·새로고침", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
