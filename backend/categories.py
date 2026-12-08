@@ -18,6 +18,7 @@ def migrate(app):
             return
     snapshot(app.state.root, 'before-categories-v3')
     with connect(app) as db:
+        db.execute('BEGIN IMMEDIATE')
         db.execute('CREATE TABLE categories(id TEXT PRIMARY KEY,name TEXT UNIQUE NOT NULL)')
         names = {'학교', '프로젝트', '창업', '업무', '일상', '미분류'}
         names.update(r[0] for r in db.execute("SELECT DISTINCT category FROM documents WHERE category!=''"))
