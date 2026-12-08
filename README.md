@@ -1,8 +1,8 @@
 # SemesterClean 로컬 자료 관리 및 검색 서비스
 
-실제 파일의 원본 사본 보관, 본문 추출, SQLite FTS5 검색, 문서 제거, PC 폴더 자동 갱신, 메모와 관련 자료 탐색을 제공합니다. 기존 흰색·보라색 화면과 과거 시제품·3D 실험 기록을 보존했습니다.
+실제 파일의 원본 사본 보관, 본문 추출, SQLite FTS5 + 로컬 E5 의미 검색, 동의 기반 RAG 질문, 문서 제거, PC 폴더 자동 갱신, 메모와 관련 자료 탐색을 제공합니다. 기존 흰색·보라색 화면과 과거 시제품·3D 실험 기록을 보존했습니다.
 
-검색은 **본문 키워드 검색**입니다. 관련 자료는 실제 문서의 **로컬 TF-IDF 문자열 유사도와 메타데이터 근거**를 사용합니다. 다국어 의미 임베딩 검색과 OCR은 미구현입니다. Groq/OpenAI 분석은 서버 API 키·지원 모델 설정·문서별 전송 동의가 있어야 실행합니다.
+자연어 검색 화면의 **자료 찾기**는 실제 문서 청크의 로컬 다국어 E5 벡터와 기존 FTS5 키워드를 결합합니다. **AI에게 질문하기**는 검색된 발췌를 확인하고 문서별로 별도 동의한 뒤 Groq/OpenAI에 질문합니다. 관련 자료 화면은 기존 **TF-IDF 문자열 유사도·메타데이터 근거**를 유지합니다. OCR은 미구현입니다. 외부 AI는 서버 키·지원 모델·사용자 동의가 필요합니다. [의미 검색·RAG 시연 및 검증 안내](docs/SEMANTIC_RAG.md)를 참고하세요.
 
 ## Windows 설치와 실행
 
@@ -14,6 +14,8 @@ python -m venv .venv
 cd prototype
 npm ci
 cd ..
+# 최초 한 번 공개 모델 다운로드. 문서 내용은 전송하지 않습니다.
+.\.venv\Scripts\python.exe -m backend.semantic --download
 ```
 
 프로젝트 루트의 터미널 두 개에서 각각 실행합니다.
@@ -60,9 +62,13 @@ npm run dev -- --port 5173 --strictPort
 
 ## 검색과 관련 자료의 범위
 
-FTS5 trigram은 3자 이상 부분 문자열을 검색하고 2자 이하 검색어는 매개변수화된 LIKE를 사용합니다. 공백으로 나눈 단어는 AND 조건입니다. 본문·파일명·메모를 대상으로 하며 동의어·질의 의도를 이해하는 의미 검색은 아닙니다.
+FTS5 trigram은 3자 이상 부분 문자열을 검색하고 2자 이하 검색어는 매개변수화된 LIKE를 사용합니다. 공백으로 나눈 단어는 AND 조건입니다. 본문·파일명·메모를 대상으로 합니다. 이 키워드 방식은 보존하고 자연어 검색 화면에서 로컬 의미 검색과 결합합니다. `/api/documents?q=...`는 기존 키워드 API이며 `/api/search?q=...`가 하이브리드 API입니다.
 
 관련 자료는 최대 최근 1,000개 후보와 선택 문서의 본문 앞 4,000자·메모 앞 1,000자를 비교합니다. 공통 태그, 같은 카테고리/폴더, 파일명 명시 참조, 실제 공통 문자열을 이유로 표시합니다. 점수는 의미 임베딩 점수가 아니며 정답 보장이 아닙니다. 현재 범위와 비교 개수는 화면에 표시합니다.
+
+로컬 의미 모델은 `multilingual-e5-small`의 고정 리비전 INT8 ONNX CPU 버전입니다. 청크당 최대 600자·100자 중첩, 384차원 L2 정규화 벡터를 SQLite에 저장하고 코사인 점수와 FTS5 순위를 RRF로 결합합니다. 모델과 색인은 `local-data` 아래에 저장하며 기존 자료부터 백그라운드 증분 색인합니다. 모델 미설치·오류·색인 대기 중에도 키워드 검색이 가능합니다. 검색 화면에서 진행/실패 상태와 재시도를 확인하세요. 모델 교체 시 서버 재시작이 필요합니다.
+
+검색 후보는 방식별 상위 100개를 결합합니다. 관련도 점수는 정답 확률이 아니며 결과 누락과 오탐이 있을 수 있습니다. 관련도순 외에 기존 이름·날짜 정렬과 형식·카테고리 필터도 유지합니다.
 
 ## AI 설정과 개인정보
 
@@ -72,7 +78,7 @@ FTS5 trigram은 3자 이상 부분 문자열을 검색하고 2자 이하 검색�
 
 ```powershell
 $env:GROQ_API_KEY = Read-Host 'Groq API key' -MaskInput
-$env:GROQ_MODEL = Read-Host 'Groq에서 사용 가능한 모델 ID'
+$env:GROQ_MODEL = 'openai/gpt-oss-20b'
 .\.venv\Scripts\python.exe -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
@@ -80,9 +86,11 @@ $env:GROQ_MODEL = Read-Host 'Groq에서 사용 가능한 모델 ID'
 
 문서 상세에서 동의 체크 후 분석 버튼을 눌러야 **파일명과 본문 앞 최대 12,000자**를 전송합니다. 메모·원본 경로는 전송하지 않습니다. 요약·6개 중 추천 카테고리·정규화 태그를 로컬 DB에 저장하며 제공자·모델·시각·실패 상태를 표시합니다. 재시도·재분석에도 다시 동의해야 합니다. 수정된 원문에 이전 분석 결과를 덮어쓰지 않도록 해시를 확인합니다. 자동 일괄 외부 전송은 구현하지 않았습니다.
 
+RAG는 기존 요약 동의와 별개입니다. 자연어 검색 → AI에게 질문하기 → 근거 찾기(로컬) → 제공자·모델·질문·발췌 범위 확인 → 문서별 전송 동의 → 답변 생성 순서입니다. 질문과 선택한 최대 5개 파일명·각 최대 600자 발췌·문서 ID만 전송합니다. 선택하지 않은 문서·원본 경로·메모는 전송하지 않습니다. 근거/설정/질문이 바뀌면 미리보기를 다시 확인합니다. 키 누락·호출 실패·인용 검증 실패는 명시하고 기본 검색을 유지합니다. 답변의 출처 링크는 실제 공통 상세 화면으로 연결됩니다.
+
 ## 데이터와 보안
 
-- 기본 DB: `local-data/semesterclean.sqlite3` (WAL/SHM 포함), 업로드 사본: `local-data/originals/`.
+- 기본 DB: `local-data/semesterclean.sqlite3` (WAL/SHM 포함), 업로드 사본: `local-data/originals/`. `semantic_docs`/`semantic_chunks` 테이블에 모델 버전·색인 상태·본문 위치·벡터를 함께 저장합니다. 모델은 `local-data/models/multilingual-e5-small/`, 별도 모델 경로는 `SEMESTERCLEAN_MODEL_DIR`입니다.
 - `SEMESTERCLEAN_DATA_DIR`로 경로 변경 가능. 변경은 기존 데이터의 자동 이동이 아닙니다.
 - 기존 MVP DB는 스키마 개정 시 자료가 있으면 `local-data/backups/before-integration-v2.sqlite3`로 먼저 백업합니다. 문서 ID·원문·메모·색인을 보존합니다.
 - 데이터는 암호화하지 않습니다. 백업 시 서버를 종료하고 데이터 폴더 전체를 복사하세요. 백업/복원 UI는 없습니다.
@@ -101,7 +109,7 @@ npm run build
 npm test
 ```
 
-백엔드 테스트는 실제 임시 파일·SQLite·실제 서버 프로세스 재시작을 사용합니다. AI 계약 테스트는 격리된 대체 응답을 사용하므로 실제 모델 호출 성공으로 보지 않습니다. 현재 실행 환경에는 Groq/OpenAI 키가 없으며 실제 모델 호출은 검증하지 않았습니다. 공개 example.com의 실제 본문 수집은 별도로 확인했습니다.
+백엔드 테스트는 실제 임시 파일·SQLite·실제 서버 프로세스 재시작을 사용합니다. 의미 검색 테스트는 다운로드된 실제 로컬 모델을 사용합니다(위 모델 설치 필수). 외부 AI 계약 테스트는 격리된 대체 응답을 사용하므로 실제 제공자 호출 성공으로 보지 않습니다. 이번 실행 환경에 Groq/OpenAI 키가 없어 RAG의 실제 외부 호출은 미검증입니다. 이전 비개인 문서의 Groq 요약 성공과 이번 RAG 실호출 여부를 구분합니다. 공개 example.com의 실제 본문 수집은 별도로 확인했습니다.
 
 Playwright는 보존 시제품 회귀와 실제 파일 업로드·선택/대기 취소·관련 자료·제거·PC 폴더 생성/수정/이름 변경·다운로드·반응형을 검사합니다. 전용 8001/5175 포트와 `prototype/qa-output/real-service-test-data`를 사용하고 사용자 `local-data`는 초기화하지 않습니다.
 
@@ -109,4 +117,4 @@ Playwright는 보존 시제품 회귀와 실제 파일 업로드·선택/대기 
 
 보존 주소: `/demo.html`, `/experiments/cinematic-3d/`, `/experiments/cinematic-3d-v2/`. 이 주소들은 모의 데이터 실험이며 실제 서비스 자료와 섞지 않습니다.
 
-기술 근거: [FastAPI 파일](https://fastapi.tiangolo.com/tutorial/request-files/), [SQLite FTS5](https://www.sqlite.org/fts5.html), [Groq API](https://console.groq.com/docs/api-reference), [OpenAI JSON 출력](https://developers.openai.com/api/docs/guides/structured-outputs).
+모델 근거: [E5 모델 카드](https://huggingface.co/intfloat/multilingual-e5-small), [ONNX 배포](https://huggingface.co/Xenova/multilingual-e5-small). 기술 근거: [FastAPI 파일](https://fastapi.tiangolo.com/tutorial/request-files/), [SQLite FTS5](https://www.sqlite.org/fts5.html), [Groq API](https://console.groq.com/docs/api-reference), [OpenAI JSON 출력](https://developers.openai.com/api/docs/guides/structured-outputs).
