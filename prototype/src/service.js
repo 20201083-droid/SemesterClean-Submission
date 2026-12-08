@@ -68,6 +68,7 @@ let noteDraft = readSession("semesterclean.create-note", {
   body: "",
 });
 const positions = new Map();
+let displayedRoute = "";
 const trail = readSession("semesterclean.trail", []);
 const status = {
   ready: "본문 추출 완료",
@@ -179,7 +180,7 @@ async function render() {
         fileCard,
       });
     } else if (page === "add") {
-      body = `<h1>자료 추가</h1><p>원본은 수정하지 않고 로컬 보관소에 사본을 저장합니다.</p><section class="panel"><div class="dropzone" id="real-drop" tabindex="0" role="button" aria-label="파일 드롭 영역"><h2>파일을 여기에 놓아주세요</h2><p>PDF · DOCX · TXT · MD · PPTX · XLSX · PNG · JPG / 최대 50MB</p><label class="primary file-label">파일 선택<input type="file" id="real-files" multiple accept=".pdf,.docx,.txt,.md,.pptx,.xlsx,.png,.jpg,.jpeg"></label></div><div class="selected-files">${pending.map((file, i) => `<p>${esc(file.name)} <button data-pending-remove="${i}">선택 취소</button></p>`).join("")}${pending.length ? `<button data-pending-clear>전체 선택 취소</button><button class="primary" data-upload-start ${uploading ? "disabled" : ""}>선택한 ${pending.length}개 업로드</button>` : ""}</div><div class="notice">동일 바이트의 파일은 SHA-256으로 중복 감지합니다. OCR은 미구현입니다. AI는 설정 및 문서별 동의 후 상세에서 실행합니다.</div></section><section class="panel"><h2>직접 메모 남기기</h2><form id="real-create-note"><label>제목<input name="title" required maxlength="150"></label><label>내용<textarea name="body" required rows="4"></textarea></label><button class="primary" ${uploading ? "disabled" : ""}>MD 문서로 저장</button></form></section><section class="panel"><h2>URL 자료 수집</h2><p>공개 웹 페이지의 텍스트를 가져와 로컬 스냅샷으로 저장합니다. 인증 페이지·내부 주소·자바스크립트 전용 페이지는 지원하지 않습니다.</p><form id="url-create"><input type="url" name="url" required placeholder="https://example.com/article" aria-label="수집할 공개 URL"><button class="primary">페이지 본문 수집</button></form></section><section class="panel queue"><h2>처리 현황</h2>${uploading ? `<p>현재 서버 처리 건은 중단할 수 없습니다. 남은 파일은 전송 전에 취소할 수 있습니다.</p><button data-upload-stop ${cancelQueued ? "disabled" : ""}>현재 처리 후 남은 업로드 취소</button>` : ""}${jobs.map((j) => `<div class="job"><span><strong>${esc(j.name)}</strong><small>${esc(j.message)}</small></span>${j.id ? `<a href="#detail/${j.id}">문서 확인 ↗</a><button data-remove-doc="${j.id}">보관함에서 제거</button>` : ""}</div>`).join("") || "<p>파일을 추가하면 실제 처리 결과가 표시됩니다.</p>"}</section>`;
+      body = `<h1>자료 추가</h1><p>원본은 수정하지 않고 로컬 보관소에 사본을 저장합니다.</p><div class="add-shortcuts"><a href="#file-add">파일 선택</a><a href="#note-add" data-add-anchor="note-add">메모 작성</a><a href="#url-add" data-add-anchor="url-add">URL 저장</a></div><section class="panel" id="file-add"><div class="dropzone" id="real-drop" tabindex="0" role="button" aria-label="파일 드롭 영역"><h2>파일을 여기에 놓아주세요</h2><p>PDF · DOCX · TXT · MD · PPTX · XLSX · PNG · JPG / 최대 50MB</p><label class="primary file-label">파일 선택<input type="file" id="real-files" multiple accept=".pdf,.docx,.txt,.md,.pptx,.xlsx,.png,.jpg,.jpeg"></label></div><div class="selected-files">${pending.map((file, i) => `<p>${esc(file.name)} <button data-pending-remove="${i}">선택 취소</button></p>`).join("")}${pending.length ? `<button data-pending-clear>전체 선택 취소</button><button class="primary" data-upload-start ${uploading ? "disabled" : ""}>선택한 ${pending.length}개 업로드</button>` : ""}</div><div class="notice">동일 바이트의 파일은 SHA-256으로 중복 감지합니다. OCR은 미구현입니다. AI는 설정 및 문서별 동의 후 상세에서 실행합니다.</div></section><section class="panel" id="note-add"><h2>직접 메모 남기기</h2><form id="real-create-note"><label>제목<input name="title" required maxlength="150"></label><label>내용<textarea name="body" required rows="4"></textarea></label><button class="primary" ${uploading ? "disabled" : ""}>MD 문서로 저장</button></form></section><section class="panel" id="url-add"><h2>URL 자료 수집</h2><p>공개 웹 페이지의 텍스트를 가져와 로컬 스냅샷으로 저장합니다. 인증 페이지·내부 주소·자바스크립트 전용 페이지는 지원하지 않습니다.</p><form id="url-create"><input type="url" name="url" required placeholder="https://example.com/article" aria-label="수집할 공개 URL"><button class="primary">페이지 본문 수집</button></form></section><section class="panel queue"><h2>처리 현황</h2>${uploading ? `<p>현재 서버 처리 건은 중단할 수 없습니다. 남은 파일은 전송 전에 취소할 수 있습니다.</p><button data-upload-stop ${cancelQueued ? "disabled" : ""}>현재 처리 후 남은 업로드 취소</button>` : ""}${jobs.map((j) => `<div class="job"><span><strong>${esc(j.name)}</strong><small>${esc(j.message)}</small></span>${j.id ? `<a href="#detail/${j.id}">문서 확인 ↗</a><button data-remove-doc="${j.id}">보관함에서 제거</button>` : ""}</div>`).join("") || "<p>파일을 추가하면 실제 처리 결과가 표시됩니다.</p>"}</section>`;
     } else {
       body = await pageFeatures(page, id, { api, esc });
     }
@@ -189,8 +190,9 @@ async function render() {
         body;
     if (ticket === generation) {
       shell(page, body);
-      const y = positions.get(route);
-      if (y !== undefined) requestAnimationFrame(() => scrollTo(0, y));
+      if (displayedRoute !== route)
+        requestAnimationFrame(() => scrollTo(0, positions.get(route) || 0));
+      displayedRoute = route;
     }
   } catch (e) {
     if (ticket === generation)
@@ -299,6 +301,13 @@ app.addEventListener("input", (e) => {
   }
 });
 app.addEventListener("click", async (e) => {
+  const anchor = e.target.closest(".add-shortcuts a");
+  if (anchor) {
+    e.preventDefault();
+    document
+      .getElementById(anchor.dataset.addAnchor || "file-add")
+      ?.scrollIntoView({ block: "start" });
+  }
   const save = e.target.closest("[data-save-note]");
   if (save) {
     save.disabled = true;
@@ -404,6 +413,8 @@ install(app, {
   toast,
   render,
   onRemoved: (id) => {
+    drafts.delete(id);
+    writeSession("semesterclean.drafts", Object.fromEntries(drafts));
     jobs.forEach((j) => {
       if (j.id === id) {
         j.id = null;

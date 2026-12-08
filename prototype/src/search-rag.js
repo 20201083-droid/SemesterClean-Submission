@@ -34,6 +34,11 @@ export async function screen(ctx) {
     completed = null;
     persist();
   }
+  if (answer?.expires <= Date.now()) {
+    answer = null;
+    completed = null;
+    persist();
+  }
   if (answer && !restoredChecked) {
     restoredChecked = true;
     for (const source of answer.citations || []) {
@@ -177,6 +182,7 @@ export function installSearch(app, { api, render, toast, scope }) {
           }),
         });
         answer = {
+          expires: Date.now() + 30 * 60 * 1000,
           status: response.status,
           answer: response.answer,
           citations: (response.citations || []).map(
