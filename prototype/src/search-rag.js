@@ -1,4 +1,4 @@
-import { readSession, writeSession } from "./service-state.js";
+import { readSession, writeSession, sourceSlice } from "./service-state.js";
 import { ensurePermission } from "./ai-permission.js";
 const restored = readSession("semesterclean.rag", {});
 let mode = restored.mode || "find",
@@ -8,10 +8,18 @@ let mode = restored.mode || "find",
   busy = false,
   message = "";
 function persist() {
+  // Store only source positions/hashes. Restore original evidence from the
+  // local API rather than persisting complete selected excerpts in the tab.
+  const savedAnswer = answer
+    ? {
+        ...answer,
+        citations: answer.citations.map(({ quote, ...source }) => source),
+      }
+    : null;
   writeSession("semesterclean.rag", {
     mode,
     question,
-    answer,
+    answer: savedAnswer,
     previousQuestion,
   });
 }
@@ -45,8 +53,41 @@ export async function screen(ctx) {
     for (const source of answer.citations) {
       try {
         const d = await api("/documents/" + source.id);
-        if (d.sha256 !== source.sha256 || !d.content.includes(source.quote))
+        if (
+          d.sha256 !== source.sha256 ||
+          !Number.isInteger(source.start) ||
+          !Number.isInteger(source.end) ||
+          source.start < 0 ||
+          source.end > d.content.length ||
+          source.end <= source.start ||
+          source.end - source.start > 600
+        )
           throw Error("changed");
+        let start = source.quoteStart ?? source.start;
+        let end = source.quoteEnd ?? source.end;
+        const excerpt = sourceSlice(d.content, source.start, source.end);
+        if (Array.from(excerpt).length !== source.end - source.start)
+          throw Error("changed");
+        // Older cached results may only have a short literal quote.
+        if (source.quote && source.quoteStart == null) {
+          const offset = excerpt.indexOf(source.quote);
+          if (offset < 0) throw Error("changed");
+          start = source.start + Array.from(excerpt.slice(0, offset)).length;
+          end = start + Array.from(source.quote).length;
+        }
+        if (
+          !Number.isInteger(start) ||
+          !Number.isInteger(end) ||
+          start < source.start ||
+          end > source.end ||
+          end <= start
+        )
+          throw Error("changed");
+        const quote = sourceSlice(d.content, start, end);
+        if (source.quote && source.quote !== quote) throw Error("changed");
+        source.quote = quote;
+        source.quoteStart = start;
+        source.quoteEnd = end;
       } catch {
         answer = null;
         message =
@@ -55,6 +96,7 @@ export async function screen(ctx) {
         break;
       }
     }
+    persist();
   }
   const status = await api("/semantic/status");
   const tabs = `<div class="tabs search-tabs" role="tablist" aria-label="보관함 작업"><button role="tab" aria-selected="${mode === "find"}" data-search-tab="find" class="${mode === "find" ? "selected" : ""}">문서 검색</button><button role="tab" aria-selected="${mode === "ask"}" data-search-tab="ask" class="${mode === "ask" ? "selected" : ""}">내 자료에 질문</button></div>`;
@@ -81,17 +123,17 @@ export async function screen(ctx) {
   const cfg = await api("/ai/config");
   const references = answer?.references || [];
   const result = answer
-    ? `<section class="panel" id="rag-result"><div class="result-heading"><h2>${answer.status === "answered" ? "AI 답변" : "관련 자료를 찾지 못했습니다"}</h2><button data-clear-rag>질문·답변 지우기</button></div><p class="asked-question">${esc(answer.question)}</p><p class="answer-text">${esc(answer.answer)}</p>${
+    ? `<section class="panel" id="rag-result"><div class="result-heading"><h2>${answer.status === "answered" ? "AI 답변" : answer.generationAttempted ? "답변 근거가 부족합니다" : "관련 자료를 찾지 못했습니다"}</h2><button data-clear-rag>질문·답변 지우기</button></div><p class="asked-question">${esc(answer.question)}</p><p class="answer-text">${esc(answer.answer)}</p>${
         answer.status === "answered"
           ? `<h3>근거 출처</h3>${[...new Set(answer.citations.map((c) => c.id))]
               .map((id) => {
                 const cites = answer.citations.filter((c) => c.id === id);
-                return `<div class="citation"><a href="#detail/${id}">${esc(cites[0].filename)}</a><details><summary>검증된 인용 ${cites.length}개 보기</summary>${cites.map((c) => `<blockquote>${esc(c.quote)}</blockquote>`).join("")}</details></div>`;
+                return `<div class="citation"><a href="#detail/${id}">${esc(cites[0].filename)}</a><details><summary>원문 근거 ${cites.length}개 보기</summary>${cites.map((c) => `<blockquote>${esc(c.quote)}</blockquote>`).join("")}</details></div>`;
               })
               .join(
                 "",
-              )}<details class="rag-references"><summary>참고 문서 ${references.length}개 · 참고 근거 자세히 보기</summary>${references.map((s) => `<section><a href="#detail/${s.id}">${esc(s.filename)}</a><small>본문 문자 ${s.start}–${s.end}</small><details data-reference="${s.id}" data-start="${s.start}" data-end="${s.end}" data-sha="${s.sha256}"><summary>이 자료의 발췌 보기</summary><blockquote>열면 로컬 원문에서 발췌를 확인합니다.</blockquote></details></section>`).join("")}</details><small>${esc(answer.provider)} / ${esc(answer.model)} · 인용은 원문과 대조했습니다. 답변 내용도 원문과 비교하세요. 이 탭에서 최대 30분 임시 보존합니다.</small><div class="actions"><button data-followup>이 답변에 추가 질문</button><button data-ask-again>다시 질문하기</button></div>`
-          : "<p>외부 AI를 호출하지 않았습니다. 검색 범위·주차·자료 등록 여부를 확인하세요.</p>"
+              )}<details class="rag-references"><summary>참고 문서 ${references.length}개 · 참고 근거 자세히 보기</summary>${references.map((s) => `<section><a href="#detail/${s.id}">${esc(s.filename)}</a><small>본문 문자 ${s.start}–${s.end}</small><details data-reference="${s.id}" data-start="${s.start}" data-end="${s.end}" data-sha="${s.sha256}"><summary>이 자료의 발췌 보기</summary><blockquote>열면 로컬 원문에서 발췌를 확인합니다.</blockquote></details></section>`).join("")}</details><small>${esc(answer.provider)} / ${esc(answer.model)} · 출처와 원문 근거를 확인했습니다. 답변 내용도 원문과 비교하세요. 이 탭에서 최대 30분 임시 보존합니다.</small><div class="actions"><button data-followup>이 답변에 추가 질문</button><button data-ask-again>다시 질문하기</button></div>`
+          : `<p>${answer.generationAttempted ? "AI가 제공된 자료에서 충분한 근거를 제시하지 못했습니다. 질문을 구체화하거나 원문을 확인하세요." : "외부 AI를 호출하지 않았습니다. 검색 범위·주차·자료 등록 여부를 확인하세요."}</p>`
       }</section>`
     : "";
   return `${header}${filters}${result}<form id="rag-ask"><label>내 자료에 질문<textarea id="rag-question" required maxlength="1000" rows="3" ${busy ? "disabled" : ""} placeholder="예: 13주차 자료의 주요 내용을 요약해줘">${esc(question)}</textarea></label>${previousQuestion ? `<p class="muted">이전 질문의 주제를 함께 사용합니다: ${esc(previousQuestion)} <button type="button" data-new-question>새 주제로 질문</button></p>` : ""}<div class="actions"><button class="primary" ${busy ? "disabled" : ""}>${busy ? "답변 생성 중…" : "질문하기"}</button><button type="button" data-clear-rag ${busy ? "disabled" : ""}>질문 지우기</button></div></form>${busy ? '<div class="rag-loading" role="status"><span aria-hidden="true"></span>실제 문서에서 근거를 찾고 AI 답변을 생성하고 있습니다.</div>' : `<p role="status">${esc(message)}</p>`}<div class="ai-usage-note"><p>${policy.enabled ? `${esc(policy.provider)} AI 사용 허용됨 · 관련 문서 최대 5개, 자료당 600자 이내 발췌만 자동 전송합니다.` : "AI 사용 허용 전에는 문서 내용을 외부로 보내지 않습니다. 첫 질문 시 한 번 안내·승인을 받습니다."} <a href="#settings">AI 사용 설정</a></p>${!cfg.configured || !cfg.model ? "<p>AI 설정 필요 · API 키 등록 및 모델을 설정하세요. 로컬 문서 검색은 계속 사용할 수 있습니다.</p>" : ""}</div>${info}`;
@@ -122,7 +164,8 @@ export function installSearch(app, { api, esc, render, toast, scope }) {
         const doc = await api("/documents/" + el.dataset.reference);
         el.querySelector("blockquote").textContent =
           doc.sha256 === el.dataset.sha
-            ? doc.content.slice(
+            ? sourceSlice(
+                doc.content,
                 Number(el.dataset.start),
                 Number(el.dataset.end),
               )
@@ -182,6 +225,7 @@ export function installSearch(app, { api, esc, render, toast, scope }) {
       }
       answer = {
         status: response.status,
+        generationAttempted: response.generation_attempted === true,
         answer: response.answer,
         question: sentQuestion,
         provider: response.provider,
@@ -190,13 +234,24 @@ export function installSearch(app, { api, esc, render, toast, scope }) {
         policyRevision: currentPolicy.revision,
         expires: Date.now() + 30 * 60 * 1000,
         citations: (response.citations || []).map(
-          ({ id, filename, start, end, quote, sha256 }) => ({
+          ({
             id,
             filename,
             start,
             end,
             quote,
             sha256,
+            quote_start,
+            quote_end,
+          }) => ({
+            id,
+            filename,
+            start,
+            end,
+            quote,
+            sha256,
+            quoteStart: quote_start,
+            quoteEnd: quote_end,
           }),
         ),
         references: (response.references || []).map(

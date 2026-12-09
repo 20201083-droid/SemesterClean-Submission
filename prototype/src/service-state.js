@@ -32,3 +32,16 @@ export function localDate(value, time = false) {
     ...(time ? { hour: "2-digit", minute: "2-digit" } : {}),
   }).format(date);
 }
+
+// Backend offsets count Unicode code points, not JavaScript UTF-16 units.
+// Iterate only as far as needed; do not duplicate a multi-megabyte document.
+export function sourceSlice(text, start, end) {
+  let index = 0;
+  let result = "";
+  for (const character of text) {
+    if (index >= end) break;
+    if (index >= start) result += character;
+    index++;
+  }
+  return result;
+}
