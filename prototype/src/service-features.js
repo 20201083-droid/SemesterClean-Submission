@@ -1,3 +1,4 @@
+import { automaticSettings } from "./automatic-analysis.js";
 import { ensurePermission, permissionSettings } from "./ai-permission.js";
 import { relatedCards } from "./related-cards.js";
 import { confirmDocument } from "./confirm-document.js";
@@ -27,7 +28,7 @@ export function menu(d) {
 }
 export async function extras(d, { api, esc }) {
   const cfg = await api("/ai/config");
-  return `<section class="panel ai-summary"><h2>AI 요약</h2>${
+  return `<section class="panel ai-summary" data-ai-document="${d.id}" data-ai-status="${esc(d.ai_status)}" ${["queued", "running"].includes(d.ai_status) ? "data-ai-pending" : ""}><h2>AI 요약</h2>${
     d.summary
       ? `<p>${esc(d.summary)}</p><div class="card-tags">${JSON.parse(
           d.tags || "[]",
@@ -37,7 +38,7 @@ export async function extras(d, { api, esc }) {
             "",
           )}</div><small>${esc(d.ai_provider)} / ${esc(d.ai_model)} · ${esc(localDate(d.ai_at, true))}</small>`
       : "<p>아직 AI 요약이 없습니다. 아래에서 전송 내용을 확인하고 AI 분석을 실행하세요.</p>"
-  }${d.ai_error ? `<p role="status">${esc(d.ai_error)}</p>` : ""}<details class="analysis-options"><summary>AI 분석 / 재분석 · ${esc(!cfg.configured || !cfg.model ? "AI 설정 필요" : d.ai_status === "ready" ? "분석 완료" : "동의 후 실행")}</summary><p>${esc(cfg.provider)} / ${esc(cfg.model || "모델 미설정")}에 파일명과 본문 앞 최대 ${cfg.max_content_chars.toLocaleString()}자를 전송합니다. 메모·경로는 전송하지 않습니다.</p><details><summary>실제 전송 본문 확인</summary><pre class="transmission-paper">${esc(d.content.slice(0, 12000))}</pre></details><p class="muted">최초 AI 사용 설정에 따라 전송합니다. 설정에서 언제든 허용을 해제할 수 있습니다.</p><button class="primary" data-analyze="${d.id}" ${!cfg.configured || !cfg.model || !d.content ? "disabled" : ""}>AI 분석 / 재분석</button><a href="#settings">AI 설정 안내</a></details></section>`;
+  }${d.ai_error ? `<p role="status">${esc(d.ai_error)}</p>` : ""}<details class="analysis-options"><summary>AI 분석 / 재분석 · ${esc(!cfg.configured || !cfg.model ? "AI 설정 필요" : d.ai_status === "ready" ? "분석 완료" : d.ai_status === "queued" ? "자동 분석 대기" : d.ai_status === "running" ? "분석 중" : "직접 실행 가능")}</summary><p>${esc(cfg.provider)} / ${esc(cfg.model || "모델 미설정")}에 파일명과 본문 앞 최대 ${cfg.max_content_chars.toLocaleString()}자를 전송합니다. 메모·경로는 전송하지 않습니다.</p><details><summary>실제 전송 본문 확인</summary><pre class="transmission-paper">${esc(d.content.slice(0, 12000))}</pre></details><p class="muted">최초 AI 사용 설정에 따라 전송합니다. 설정에서 언제든 허용을 해제할 수 있습니다.</p><button class="primary" data-analyze="${d.id}" ${!cfg.configured || !cfg.model || !d.content ? "disabled" : ""}>AI 분석 / 재분석</button><a href="#settings">AI 설정 안내</a></details></section>`;
 }
 export async function pageFeatures(page, id, { api, esc }) {
   if (page === "folders") {
@@ -55,7 +56,8 @@ export async function pageFeatures(page, id, { api, esc }) {
   }
   const cfg = await api("/ai/config");
   const policy = await api("/ai/transmission");
-  return `<h1>설정 · 실행 안내</h1>${permissionSettings(policy, esc)}<section class="panel"><h2>서비스 실행</h2><p>프로젝트 루트: <code>.\\start-backend.ps1</code><br>프론트엔드: <code>cd prototype</code> → <code>npm run dev</code></p><a href="#folders">연결된 폴더 관리 →</a></section><section class="panel"><h2>외부 AI 설정</h2><p>현재 키: ${cfg.configured ? "서버에 설정됨" : "설정 필요"} · 최초 AI 사용 허용 전까지 외부로 전송하지 않습니다.</p>${cfg.local_key_error ? `<p role="status">${esc(cfg.local_key_error)}</p>` : ""}<form id="ai-config"><label>제공자<select name="provider"><option value="groq" ${cfg.provider === "groq" ? "selected" : ""}>Groq</option><option value="openai" ${cfg.provider === "openai" ? "selected" : ""}>OpenAI</option></select></label><label>현재 제공자가 지원하는 모델 ID<input name="model" maxlength="120" value="${esc(cfg.model)}"></label><button class="primary">설정 저장</button></form><details class="setup-details"><summary>API 키를 안전하게 설정하는 방법</summary><p>Groq 키는 프로젝트 루트 터미널에서 .venv\\Scripts\\python.exe -m backend.local_settings --set-groq 명령으로 한 번 숨김 입력하세요. Windows 사용자 계정으로 암호화해 로컬에 저장하고 백엔드 재시작 때 읽습니다. 기존 GROQ_API_KEY / OPENAI_API_KEY 환경 변수도 지원하며 환경 변수가 우선합니다. 키는 브라우저에 입력하거나 Git에 기록하지 않습니다. 모델 지원·요금·한도는 제공자 설정에서 확인하세요.</p></details></section><section class="panel"><h2>로컬 저장 및 구현 상태</h2><p>SQLite·원본 사본·폴더 원본 참조·메모·관련 자료·본문 키워드 검색 사용 가능.</p><p>자연어 검색에서 로컬 의미 임베딩·키워드 결합 검색과 문서 근거 RAG를 제공합니다. OCR은 미구현입니다. 외부 AI는 키·모델 설정과 최초 사용 승인이 필요합니다.</p></section>`;
+  const automatic = await api("/ai/automatic");
+  return `<h1>설정 · 실행 안내</h1>${permissionSettings(policy, esc)}${automaticSettings(automatic, esc)}<section class="panel"><h2>서비스 실행</h2><p>프로젝트 루트: <code>.\\start-backend.ps1</code><br>프론트엔드: <code>cd prototype</code> → <code>npm run dev</code></p><a href="#folders">연결된 폴더 관리 →</a></section><section class="panel"><h2>외부 AI 설정</h2><p>현재 키: ${cfg.configured ? "서버에 설정됨" : "설정 필요"} · 최초 AI 사용 허용 전까지 외부로 전송하지 않습니다.</p>${cfg.local_key_error ? `<p role="status">${esc(cfg.local_key_error)}</p>` : ""}<form id="ai-config"><label>제공자<select name="provider"><option value="groq" ${cfg.provider === "groq" ? "selected" : ""}>Groq</option><option value="openai" ${cfg.provider === "openai" ? "selected" : ""}>OpenAI</option></select></label><label>현재 제공자가 지원하는 모델 ID<input name="model" maxlength="120" value="${esc(cfg.model)}"></label><button class="primary">설정 저장</button></form><details class="setup-details"><summary>API 키를 안전하게 설정하는 방법</summary><p>Groq 키는 프로젝트 루트 터미널에서 .venv\\Scripts\\python.exe -m backend.local_settings --set-groq 명령으로 한 번 숨김 입력하세요. Windows 사용자 계정으로 암호화해 로컬에 저장하고 백엔드 재시작 때 읽습니다. 기존 GROQ_API_KEY / OPENAI_API_KEY 환경 변수도 지원하며 환경 변수가 우선합니다. 키는 브라우저에 입력하거나 Git에 기록하지 않습니다. 모델 지원·요금·한도는 제공자 설정에서 확인하세요.</p></details></section><section class="panel"><h2>로컬 저장 및 구현 상태</h2><p>SQLite·원본 사본·폴더 원본 참조·메모·관련 자료·본문 키워드 검색 사용 가능.</p><p>자연어 검색에서 로컬 의미 임베딩·키워드 결합 검색과 문서 근거 RAG를 제공합니다. OCR은 미구현입니다. 외부 AI는 키·모델 설정과 최초 사용 승인이 필요합니다.</p></section>`;
 }
 export function install(app, { api, esc, toast, render, onRemoved }) {
   app.addEventListener("click", async (e) => {

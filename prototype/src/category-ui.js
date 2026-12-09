@@ -12,7 +12,7 @@ export function categoryOptions(esc, selected, byId = false) {
     .join("");
 }
 export function editor(d, esc) {
-  return `<div class="category-editor"><label>카테고리 <select data-doc-category="${d.id}" aria-label="문서 카테고리">${categoryOptions(esc, d.category_id, true)}</select></label><span class="tag">${d.category_source === "manual" ? "직접 지정 · 재분석 시 유지" : d.ai_category ? "AI 분류" : "자동 분류 대기"}</span>${d.category_source === "manual" ? `<button data-category-auto="${d.id}">AI 추천으로 되돌리기</button>` : ""}${d.ai_category ? `<small>AI 추천: ${esc(d.ai_category)}</small>` : ""}</div>`;
+  return `<div class="category-editor"><label>카테고리 <select data-doc-category="${d.id}" aria-label="문서 카테고리">${categoryOptions(esc, d.category_id, true)}</select></label><span class="tag">${d.category_source === "manual" ? "직접 지정 · 재분석 시 유지" : d.ai_category ? "AI 분류" : d.ai_status === "queued" ? "자동 분석 대기" : d.ai_status === "running" ? "AI 분석 중" : d.ai_status === "failed" ? "AI 분석 실패" : "AI 분석 미실행"}</span>${d.category_source === "manual" ? `<button data-category-auto="${d.id}">AI 추천으로 되돌리기</button>` : ""}${d.ai_category ? `<small>AI 추천: ${esc(d.ai_category)}</small>` : ""}</div>`;
 }
 export function installCategories(
   app,
