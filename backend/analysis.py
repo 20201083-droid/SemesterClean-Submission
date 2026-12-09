@@ -65,40 +65,52 @@ def request_completion(provider,model,key,filename,content,*,categories=None):
 
 @router.post('/documents/{ident}/analyze')
 def analyze(request:Request,ident:str,body:Consent):
+    return run_analysis(request.app,ident)
+
+
+def run_analysis(app,ident,*,auto_revision=None):
     from .ai_policy import require
-    permission=require(request.app)
-    doc=find(request.app,ident)
+    def check():
+        permission=require(app)
+        if auto_revision is not None:
+            from .automatic import require_active
+            require_active(app,auto_revision)
+        return permission
+    permission=check()
+    doc=find(app,ident)
     if not doc['content']: raise HTTPException(422,'확보된 본문이 없습니다.')
-    cfg=config(request.app)
-    key=api_key(request.app,cfg['provider'])
+    cfg=config(app)
+    key=api_key(app,cfg['provider'])
     if not key or not cfg['model']:
-        with connect(request.app) as db:db.execute("UPDATE documents SET ai_status='configuration_required',ai_error='AI 설정 필요: 서버 API 키와 모델을 설정하세요.' WHERE id=?",(ident,))
+        with connect(app) as db:db.execute("UPDATE documents SET ai_status='configuration_required',ai_error='AI 설정 필요: 서버 API 키와 모델을 설정하세요.' WHERE id=?",(ident,))
         raise HTTPException(412,'AI 설정 필요: 서버 API 키와 모델을 설정하세요.')
     if not analysis_lock.acquire(blocking=False):raise HTTPException(409,'다른 AI 분석이 진행 중입니다. 완료 후 다시 시도하세요.')
     try:
-        with connect(request.app) as db:
+        with connect(app) as db:
             db.execute("UPDATE documents SET ai_status='running',ai_error='' WHERE id=?",(ident,))
         try:
-            with connect(request.app) as db:
+            with connect(app) as db:
                 names=[r[0] for r in db.execute('SELECT name FROM categories')]
-            require(request.app,permission['revision'])
+            require(app,permission['revision']);check()
             result=Result.model_validate_json(request_completion(cfg['provider'],cfg['model'],key,doc['filename'],doc['content'][:12000],categories=names))
             tags=list(dict.fromkeys(unicodedata.normalize('NFC',t).strip().lstrip('#').lower()[:64] for t in result.tags if t.strip()))
             tags=[tag for tag in tags if tag]
         except HTTPException:
             raise
         except Exception:
-            with connect(request.app) as db:db.execute("UPDATE documents SET ai_status='failed',ai_error='API 또는 결과 형식 오류입니다. 키·모델·한도를 확인한 뒤 재시도하세요.' WHERE id=?",(ident,))
+            with connect(app) as db:db.execute("UPDATE documents SET ai_status='failed',ai_error='API 또는 결과 형식 오류입니다. 키·모델·한도를 확인한 뒤 재시도하세요.' WHERE id=?",(ident,))
             raise HTTPException(502,'AI 분석 실패: 키·모델 지원·한도·네트워크를 확인하세요. 로컬 검색은 계속 사용할 수 있습니다.')
-        with connect(request.app) as db:
-            require(request.app,permission['revision'])
+        with connect(app) as db:
             db.execute('BEGIN IMMEDIATE')
+            require(app,permission['revision']);check()
             target=db.execute('SELECT id,name FROM categories WHERE name=?',(unicodedata.normalize('NFC',result.category).strip(),)).fetchone()
             category_id,category_name=(target['id'],target['name']) if target else ('uncategorized','미분류')
             changed=db.execute("UPDATE documents SET summary=?,category=CASE WHEN category_source='manual' THEN category ELSE ? END,category_id=CASE WHEN category_source='manual' THEN category_id ELSE ? END,ai_category_id=?,ai_category=?,tags=?,ai_status='ready',ai_error='',ai_provider=?,ai_model=?,ai_at=? WHERE id=? AND sha256=?",(result.summary,'' if category_id=='uncategorized' else category_name,category_id,category_id,category_name,json.dumps(tags,ensure_ascii=False),cfg['provider'],cfg['model'],datetime.now(timezone.utc).isoformat(),ident,doc['sha256'])).rowcount
+            if changed:
+                db.execute("UPDATE analysis_jobs SET state='done',error='' WHERE doc_id=? AND hash=?",(ident,doc['sha256']))
         if not changed:raise HTTPException(409,'분석 중 자료가 수정·제거되어 결과를 저장하지 않았습니다.')
-        return public(find(request.app,ident))
+        return public(find(app,ident))
     finally:
-        with connect(request.app) as db:
+        with connect(app) as db:
             db.execute("UPDATE documents SET ai_status='interrupted',ai_error='AI 설정이 변경되었거나 분석이 중단되었습니다.' WHERE id=? AND ai_status='running'",(ident,))
         analysis_lock.release()

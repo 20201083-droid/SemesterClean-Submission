@@ -29,10 +29,14 @@ def create_app(data_dir=None):
             app.state.reranker.warm()
         except Exception:
             pass
+        from .automatic import monitor as automatic_monitor
+        automatic_worker=threading.Thread(target=automatic_monitor,args=(app,stop),daemon=True)
+        automatic_worker.start()
         yield
         stop.set()
         worker.join(timeout=10)
         semantic_worker.join(timeout=10)
+        automatic_worker.join(timeout=3)
 
     app = FastAPI(title="SemesterClean Local Service", lifespan=lifespan)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
@@ -97,6 +101,9 @@ def create_app(data_dir=None):
     app.include_router(analysis_router)
     from .ai_policy import router as policy_router
     app.include_router(policy_router)
+    from .automatic import initialize as initialize_automatic, router as automatic_router
+    initialize_automatic(app)
+    app.include_router(automatic_router)
     app.include_router(relations_router)
     from .web_capture import router as web_router
     app.include_router(web_router)
