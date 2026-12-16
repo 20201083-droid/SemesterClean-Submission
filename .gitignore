@@ -157,3 +157,12 @@ exports/
 # Internal PRD authoring and rendering intermediates
 /.prd-work/
 /.prd-v11-work/
+
+# Automatically generated prototype QA screenshots
+/prototype/qa/screenshots/
+
+# Real service runtime originals and SQLite data
+/local-data/
+
+# Windows current-user encrypted AI credentials (also for custom data directories)
+*.dpapi

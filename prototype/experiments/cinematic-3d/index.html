@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#10111d" />
+    <title>SemesterClean · 기록의 우주</title>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <a class="brand" href="/#home"
+        ><span class="brand-mark">▱</span
+        ><span>SemesterClean<small>나의 자료, 하나의 공간</small></span></a
+      >
+      <div class="space-label">WORKSPACE / EXPERIMENT 01</div>
+      <nav>
+        <a href="/#home">대시보드 <span>↗</span></a
+        ><a href="/#library">자료 보관함 <span>↗</span></a
+        ><a href="/#search">자연어 검색 <span>↗</span></a
+        ><a class="active" href="#">기록의 우주 <span>3D</span></a
+        ><a href="/#map">기존 지도와 비교 <span>↗</span></a>
+      </nav>
+      <div class="sidebar-note">
+        <span class="status-dot"></span>독립형 디자인 실험
+        <p>샘플 자료를 탐색합니다.<br />실제 파일에는 접근하지 않아요.</p>
+      </div>
+      <div class="profile">
+        <span>SC</span>
+        <div>나의 워크스페이스<small>CINEMATIC EXPLORATION</small></div>
+      </div>
+    </aside>
+    <main>
+      <header>
+        <div
+          class="breadcrumbs"
+          id="breadcrumbs"
+          aria-label="현재 탐색 위치"
+        ></div>
+        <span class="experiment-badge">DESIGN LAB <b>01</b></span>
+      </header>
+      <section id="experience" aria-label="3D 지식 공간">
+        <div id="stage"></div>
+        <div class="scene-shade"></div>
+        <div class="scene-top">
+          <span class="eyebrow">YOUR KNOWLEDGE, IN A NEW DIMENSION</span>
+          <h1 class="display-title" id="display-title"></h1>
+          <p id="scene-description"></p>
+        </div>
+        <div class="intro-action" id="intro-action">
+          <button class="primary" id="begin">
+            나의 공간 펼치기 <span>↗</span></button
+          ><span>6개의 공간, 무한한 연결.</span>
+        </div>
+        <div class="orbit-caption" id="orbit-caption">
+          <span class="caption-line"></span>
+          <div>
+            THE MEMORY PRISM<small>각기 다른 기록, 하나의 가능성.</small>
+          </div>
+        </div>
+        <div class="scene-number">
+          <span id="scene-index">01</span><i></i><small>05</small>
+        </div>
+        <div class="scene-tools">
+          <button id="back" aria-label="상위 공간으로 돌아가기">
+            ← <span>뒤로</span></button
+          ><button id="home" aria-label="중심 조형물로 돌아가기">
+            ⌂ <span>처음</span></button
+          ><button id="stop" hidden>이동 멈추기</button>
+        </div>
+        <div class="scene-hint" id="scene-hint">
+          마우스를 움직여 다른 빛을 발견하세요.
+        </div>
+        <div class="scene-loader" id="scene-loader">
+          <span></span>공간을 준비하고 있어요
+        </div>
+        <div class="hover-tip" id="hover-tip" role="status"></div>
+        <aside
+          class="info-panel"
+          id="info-panel"
+          aria-label="탐색 정보"
+        ></aside>
+        <div class="fallback" id="fallback" hidden>
+          <h2>목록으로 이어서 탐색하세요.</h2>
+          <p>
+            이 환경에서 3D 화면을 사용할 수 없습니다. 아래 카테고리와 문서
+            목록으로 같은 자료를 확인할 수 있어요.
+          </p>
+        </div>
+      </section>
+      <section class="explore-bar">
+        <div class="explore-heading">
+          <div>
+            <span class="eyebrow">COLLECTIONS</span>
+            <h2 id="collection-heading">공간을 선택하세요</h2>
+          </div>
+          <form id="category-search" role="search">
+            <span>⌕</span
+            ><input
+              aria-label="카테고리 또는 문서 검색"
+              placeholder="카테고리 · 문서 찾기"
+            /><button type="submit" aria-label="공간 검색">→</button>
+          </form>
+        </div>
+        <div
+          class="category-list"
+          id="category-list"
+          aria-label="카테고리 목록"
+        ></div>
+        <div
+          class="search-matches"
+          id="search-matches"
+          aria-live="polite"
+        ></div>
+      </section>
+      <section class="browse-section" id="browse-section" hidden>
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">IN THIS COLLECTION</span>
+            <h2 id="browse-title"></h2>
+          </div>
+          <div class="pagination">
+            <button id="prev-page" aria-label="이전 문서 묶음">←</button
+            ><span id="page-label"></span
+            ><button id="next-page" aria-label="다음 문서 묶음">→</button>
+          </div>
+        </div>
+        <div class="topics" id="topics"></div>
+        <div
+          id="document-list"
+          class="document-list"
+          aria-label="현재 문서 목록"
+        ></div>
+      </section>
+      <footer>
+        <div class="dataset-control">
+          <span>샘플 자료</span
+          ><select id="dataset" aria-label="샘플 자료 수">
+            <option value="10">10개</option>
+            <option value="100">100개</option>
+            <option value="1000">1,000개</option></select
+          ><span class="settings-divider"></span
+          ><label><input type="checkbox" id="reduced" /> 움직임 줄이기</label
+          ><select id="quality" aria-label="렌더링 품질">
+            <option value="low">절전 품질</option>
+            <option value="high">고품질</option>
+          </select>
+        </div>
+        <span id="runtime-status" role="status">WEBGL · LOCAL DEMO</span>
+      </footer>
+      <div class="sr-only" aria-live="polite" id="announcement"></div>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

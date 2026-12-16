@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#191a1d" />
+    <title>SemesterClean — The Living Archive</title>
+  </head>
+  <body>
+    <div id="world" aria-label="기록의 우주 3D 공간"></div>
+    <div class="vignette"></div>
+    <div class="grain"></div>
+    <header class="masthead">
+      <a href="/#home" class="brand"
+        ><span class="brand-icon">S<span>c</span></span
+        ><span>SemesterClean<small>THE LIVING ARCHIVE</small></span></a
+      >
+      <div class="masthead-center">A SPACE FOR EVERY THOUGHT.</div>
+      <div class="header-actions">
+        <button id="list-toggle">자료 찾기 <span>⌕</span></button
+        ><button id="settings-toggle" aria-label="환경 설정">⚙</button
+        ><a class="exit-link" href="/#home">워크스페이스 ↗</a>
+      </div>
+    </header>
+    <main>
+      <div class="view-label">
+        <span class="live-dot"></span
+        ><span id="view-name">EXPERIMENT 02 / MEMORY AS MATTER</span>
+      </div>
+      <section class="intro-copy" id="intro-copy">
+        <span class="eyebrow">FROM SCATTERED TO CONNECTED</span>
+        <h1>흩어진 기록에,<br /><em>형태를 주다.</em></h1>
+        <p>당신의 문서와 생각이 만들어가는<br />하나의 살아 있는 아카이브.</p>
+      </section>
+      <div class="hero-caption" id="hero-caption">
+        <span>01 — THE MEMORY FORM</span>
+        <div class="caption-line"></div>
+        <small>하나의 형태에 담긴 수많은 기록</small>
+      </div>
+      <div class="entrance" id="entrance">
+        <button class="enter-button" id="enter">
+          <span>내 기록 속으로</span><b>↗</b></button
+        ><button class="secondary-link" id="scatter">
+          카테고리별로 펼쳐보기 <span>→</span>
+        </button>
+      </div>
+      <div class="gallery-heading" id="gallery-heading" hidden>
+        <span class="eyebrow">A LANDSCAPE OF KNOWLEDGE</span>
+        <h1 id="gallery-title">기록의 지형</h1>
+        <p id="gallery-description"></p>
+      </div>
+      <div id="crumbs" class="crumbs" aria-label="현재 위치"></div>
+      <div id="hover-tip" class="hover-tip" role="status"></div>
+      <aside
+        class="document-panel"
+        id="document-panel"
+        hidden
+        aria-label="선택한 기록"
+      ></aside>
+      <div class="navigation">
+        <button id="back" hidden>← <span>뒤로</span></button
+        ><button id="reset" hidden>↺ <span>전체 시점</span></button
+        ><button id="stop" hidden>이동 멈추기</button>
+      </div>
+      <div class="pan-hint" id="pan-hint" hidden>
+        <span>↔</span> 드래그하여 기록 사이를 둘러보세요 <span>·</span> 표지를
+        클릭해 읽기
+      </div>
+      <div class="page-controls" id="page-controls" hidden>
+        <button id="prev-page" aria-label="이전 문서 공간">←</button
+        ><span id="page-label"></span
+        ><button id="next-page" aria-label="다음 문서 공간">→</button>
+      </div>
+      <div class="fallback" id="fallback" hidden>
+        <span>LIST EXPLORATION</span>
+        <h2>목록으로 기록을 만나보세요.</h2>
+        <p>
+          이 환경에서는 WebGL을 사용할 수 없습니다.<br />‘자료 찾기’와 카테고리
+          목록으로 같은 기록을 탐색할 수 있어요.
+        </p>
+        <button id="fallback-list" class="enter-button">
+          자료 목록 열기 ↗
+        </button>
+      </div>
+    </main>
+    <footer>
+      <div class="archive-info">
+        <span class="archive-mark">✳</span>
+        <div>
+          PERSONAL KNOWLEDGE SPACE<small id="count-label"
+            >100개의 샘플 기록</small
+          >
+        </div>
+      </div>
+      <nav
+        class="collection-nav"
+        id="collections"
+        aria-label="카테고리 탐색"
+      ></nav>
+      <span class="demo-label">LOCAL DEMO <i></i></span>
+    </footer>
+    <aside class="drawer" id="finder" hidden aria-label="자료 검색과 목록">
+      <div class="drawer-heading">
+        <span>FIND YOUR NEXT THOUGHT</span
+        ><button data-close="finder" aria-label="자료 찾기 닫기">×</button>
+      </div>
+      <h2>어떤 기록을 찾고 있나요?</h2>
+      <form id="search-form">
+        <input
+          id="search-input"
+          aria-label="카테고리 또는 자료 검색"
+          placeholder="카테고리, 문서 이름, 기억나는 단어"
+        /><button aria-label="검색">↗</button>
+      </form>
+      <p id="search-status" class="drawer-caption">
+        샘플 제목·태그를 검색합니다.
+      </p>
+      <div id="finder-list" class="finder-list"></div>
+    </aside>
+    <aside
+      class="drawer settings"
+      id="settings"
+      hidden
+      aria-label="데모 환경 설정"
+    >
+      <div class="drawer-heading">
+        <span>SPACE SETTINGS</span
+        ><button data-close="settings" aria-label="환경 설정 닫기">×</button>
+      </div>
+      <h2>나에게 맞는 공간</h2>
+      <label
+        >샘플 자료 수<select id="dataset">
+          <option value="10">10개</option>
+          <option value="100" selected>100개</option>
+          <option value="1000">1,000개</option>
+        </select></label
+      ><label
+        >렌더링 품질<select id="quality">
+          <option value="balanced">균형 · 기본</option>
+          <option value="low">절전</option>
+          <option value="high">고화질</option>
+        </select></label
+      ><label class="check-label"
+        ><input id="reduced" type="checkbox" /> 움직임 줄이기</label
+      >
+      <p>
+        실제 문서·DB를 사용하지 않는 디자인 실험입니다. 최대 24개의 표지만
+        표시하며, 나머지 자료는 다음 공간과 목록으로 탐색합니다.
+      </p>
+      <a href="../cinematic-3d/">이전 3D 데모와 비교 ↗</a
+      ><a href="/#map">기존 지식 지도 ↗</a><small id="metrics"></small>
+    </aside>
+    <div class="loading" id="loading">
+      <span class="loading-mark">✳</span><span>기록에 형태를 주는 중</span>
+    </div>
+    <div id="announcement" class="sr-only" aria-live="polite"></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
